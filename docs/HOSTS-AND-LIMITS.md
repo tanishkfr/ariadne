@@ -1,8 +1,16 @@
 # Hosts, platforms, and known limitations
 
-> Ariadne 2.4.0. This file states only what has been verified, and where. It is
+> Ariadne 2.5.0. This file states only what has been verified, and where. It is
 > deliberately conservative: a host it lists as "declared" has an adapter and a
 > discovery probe but no recorded live execution here.
+
+## What was run for 2.5.0
+
+One Windows machine. The installed package ran honest, false and out-of-scope
+worker returns and a design project past direction approval, with scripted
+workers. No live AI worker, no browser capture, no macOS or Linux run, and no
+live Claude Code or OpenCode session. The sections below are observations made
+for 2.4.0 and earlier; they were not repeated for 2.5.0.
 
 ## 2.4C surfaces
 

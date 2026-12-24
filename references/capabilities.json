@@ -2,7 +2,7 @@
   "schema_version": 1,
   "canonical_owner": "LIBRARY-POLICY.md",
   "purpose": "Dated capability candidates for project-specific comparison; never installation authority.",
-  "checked_on": "2026-09-05",
+  "checked_on": "2026-12-25",
   "reverify_after_days": 90,
   "entries": [
     {
@@ -12,7 +12,7 @@
       "best_for": ["React interfaces needing unstyled accessible primitives"],
       "avoid_when": ["A native element or existing project primitive meets the requirement"],
       "status": "current-candidate",
-      "resolved_revision": "@base-ui/react@1.8.0",
+      "resolved_revision": "@base-ui/react@1.10.0",
       "official_url": "https://github.com/mui/base-ui",
       "licence": "MIT",
       "licence_url": "https://github.com/mui/base-ui/blob/master/LICENSE",
@@ -22,7 +22,7 @@
       "agent_instructions": false,
       "hooks_or_mcp": false,
       "design_authority": "none; styling remains project-owned",
-      "notes": "Version and release were verified from the official 1.8.0 release page on 2026-09-05; npm lifecycle scripts remain unverified."
+      "notes": "Checked 2026-12-25 against the npm registry (1.10.0, published 2026-12-18) and the repository licence file. The published manifest has no install lifecycle scripts; its dependencies' scripts were not checked."
     },
     {
       "id": "radix-ui",
@@ -31,7 +31,7 @@
       "best_for": ["Complex widgets where correctness is expensive to reproduce"],
       "avoid_when": ["A native element or existing project primitive meets the requirement"],
       "status": "current-candidate",
-      "resolved_revision": "radix-ui@1.6.7; individual @radix-ui packages vary",
+      "resolved_revision": "radix-ui@1.9.1; individual @radix-ui packages vary",
       "official_url": "https://github.com/radix-ui/primitives",
       "licence": "MIT",
       "licence_url": "https://github.com/radix-ui/primitives/blob/main/LICENSE",
@@ -41,7 +41,7 @@
       "agent_instructions": false,
       "hooks_or_mcp": false,
       "design_authority": "none; styling remains project-owned",
-      "notes": "Exact publication date and npm lifecycle scripts were not verified."
+      "notes": "Checked 2026-12-25 against the npm registry (1.9.1, published 2026-12-17) and the repository licence file. The published manifest has no install lifecycle scripts; its dependencies' scripts were not checked."
     },
     {
       "id": "react-aria-components",
@@ -50,7 +50,7 @@
       "best_for": ["React applications needing broad accessible behaviour and internationalisation"],
       "avoid_when": ["The requirement is a simple native control or the project does not use React"],
       "status": "current-candidate",
-      "resolved_revision": "react-aria-components@1.21.0",
+      "resolved_revision": "react-aria-components@1.23.0",
       "official_url": "https://github.com/adobe/react-spectrum",
       "licence": "Apache-2.0",
       "licence_url": "https://github.com/adobe/react-spectrum/blob/main/LICENSE",
@@ -60,7 +60,7 @@
       "agent_instructions": false,
       "hooks_or_mcp": false,
       "design_authority": "none; styling remains project-owned",
-      "notes": "react-aria-components and react-aria are different packages; exact publication date and lifecycle scripts remain unverified."
+      "notes": "react-aria-components and react-aria are different packages. Checked 2026-12-25 against the npm registry (1.23.0, published 2026-12-02) and the repository licence file; no install lifecycle scripts in the published manifest."
     },
     {
       "id": "shadcn-ui",
@@ -69,7 +69,7 @@
       "best_for": ["Projects that explicitly accept generated source and dependency changes"],
       "avoid_when": ["The generated house conventions conflict with the approved direction", "No source-generation tool is necessary"],
       "status": "current-candidate",
-      "resolved_revision": "shadcn@4.21.0",
+      "resolved_revision": "shadcn@4.24.1",
       "official_url": "https://github.com/shadcn-ui/ui",
       "licence": "MIT",
       "licence_url": "https://github.com/shadcn-ui/ui/blob/main/LICENSE.md",
@@ -79,7 +79,7 @@
       "agent_instructions": true,
       "hooks_or_mcp": false,
       "design_authority": "none; generated source must be reconciled with DESIGN.md",
-      "notes": "The apply flow may overwrite preset configuration. Treat all CLI actions as G2-bound and inspect before execution."
+      "notes": "The apply flow may overwrite preset configuration. Treat all CLI actions as G2-bound and inspect before execution. Version 4.24.1 (published 2026-12-04) and the MIT licence checked 2026-12-25; the CLI behaviour was not re-tested."
     },
     {
       "id": "tailwind-plus",
@@ -91,14 +91,14 @@
       "resolved_revision": "no public product version; Elements runtime 1.0.22",
       "official_url": "https://tailwindcss.com/plus",
       "licence": "Proprietary Personal or Team licence",
-      "licence_url": "https://tailwindcss.com/plus/license",
+      "licence_url": "https://unpkg.com/@tailwindplus/elements@1.0.22/LICENSE.md",
       "acquisition": "Paid source archive; optional npm or CDN runtime",
       "writes_project": true,
       "runtime_code": true,
       "agent_instructions": false,
       "hooks_or_mcp": false,
       "design_authority": "external source only; project remains responsible for art direction",
-      "notes": "Do not vendor or redistribute. Reverify entitlement and exact licence scope at G2."
+      "notes": "Do not vendor or redistribute. Reverify entitlement and exact licence scope at G2. Checked 2026-12-25: Elements 1.0.22 (published 2026-01-05) is still the latest on npm and its own licence file requires a commercial licence; the tailwindcss.com licence page asked for a login, so the terms were read from the package."
     },
     {
       "id": "lieflat-charts",
@@ -107,7 +107,7 @@
       "best_for": ["Researching a chart-specific communication method"],
       "avoid_when": ["Commercial use without separate permission", "Installing a floating default branch"],
       "status": "research-only-unpinned",
-      "resolved_revision": "unverified; no stable tag identified",
+      "resolved_revision": "v1.2.0 tag (2026-08-14); not verified as immutable",
       "official_url": "https://github.com/larashero3-dotcom/lieflat-charts",
       "licence": "PolyForm-Noncommercial-1.0.0",
       "licence_url": "https://github.com/larashero3-dotcom/lieflat-charts/blob/main/LICENSE",
@@ -117,7 +117,7 @@
       "agent_instructions": true,
       "hooks_or_mcp": false,
       "design_authority": "method reference only",
-      "notes": "No immutable release was verified. Do not install or treat floating main as a stable capability."
+      "notes": "Checked 2026-12-25: tagged releases v1.1.0 and v1.2.0 exist, no npm package under this name, and the licence file is still PolyForm Noncommercial. The releases were not inspected, so it stays research-only; do not install or treat floating main as a stable capability."
     }
   ]
 }

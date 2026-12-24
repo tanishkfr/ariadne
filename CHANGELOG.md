@@ -9,7 +9,29 @@ How this system has changed, and why.
 Write the lesson, not the client ([PRIVACY-POLICY.md](docs/policies/PRIVACY-POLICY.md)).
 
 ---
-## Unreleased (2.5)
+## 2.5.0 - 2026-12-25 - LOCAL CANDIDATE, NOT PUBLISHED
+
+Six faults found by running the downloaded 2.4.0 product, and four more found by
+a with/without comparison on a design brief.
+
+**Fixed.**
+- The installed runtime carries its policies where it reads them, and the
+  installed launcher forwards the runtime commands it does not own (see 2.4.1).
+- Plain requests are typed by the agent with `--intent`; the word rules are the
+  fallback. Cause: a fix request read as a feature skipped root-cause work.
+- A project with no git commit is told so before work starts; a refused return
+  says why and how to continue.
+- Design documents with bold marks or wrapped lines no longer stop the build
+  step. Cause: approved text was cleaned and then searched in the raw file.
+- `record-revision` re-records a deliberately changed document, and a hand edit
+  to the creative records stops the work, including worker validation. Cause: a
+  builder rewrote a file fingerprint by hand and was reported as validated. The
+  seal lives in the run folder; it is not tamper-proof against someone who edits
+  that too.
+- Design job sheets carry the worker's privacy rules and a short view of the
+  records instead of raw bookkeeping. The build sheet adds two finish checks at
+  390 and 1440.
+- The bundled capability list was rechecked on 2026-12-25.
 
 **Removed.** The bounded Decision Runtime and decision records: the `decide`,
 `decision-trace` and `decision-runtime` commands, and the decision functions of
@@ -24,6 +46,8 @@ packages and the internal design notes.
 - A declared `--intent` decides the kind of work, never the permission. A wish to
   delete everything, to publish or to send stops for the person.
 - `python scripts/checks.py` is the everyday check; `--full` runs everything.
+- The skill file and README are shorter; the README says what Ariadne is for and
+  makes no claim that it improves design.
 
 ## 2.4.1 - 2026-12-24 - UNPUBLISHED CANDIDATE
 

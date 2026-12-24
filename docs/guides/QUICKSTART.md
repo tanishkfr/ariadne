@@ -1,6 +1,6 @@
 # QUICKSTART
 
-Requires Python 3.10 or newer and Codex.
+Requires Python 3.10 or newer, git, and Codex, Claude Code or OpenCode.
 
 If `python -m pip show ariadne` already describes Ariadne GraphQL, use a
 separate Python environment; the two packages cannot coexist. Details:
@@ -11,7 +11,7 @@ separate Python environment; the two packages cannot coexist. Details:
 Install the current public version directly from GitHub:
 
 ```bash
-python -m pip install --user "https://github.com/tanishkfr/ariadne/releases/download/v2.4.1/ariadne-2.4.1-py3-none-any.whl"
+python -m pip install --user "https://github.com/tanishkfr/ariadne/releases/download/v2.5.0/ariadne-2.5.0-py3-none-any.whl"
 python -m ariadne install
 python -m ariadne doctor
 ```
@@ -23,6 +23,8 @@ The skills CLI installs agent instructions only. Once `python -m ariadne doctor`
 ```bash
 npx skills add tanishkfr/ariadne --skill ariadne
 ```
+
+For Claude Code add `-a claude-code`, which writes `.claude/skills/ariadne`.
 
 Do not add `-g` for Codex or OpenCode while a managed Ariadne runtime exists. [INSTALL.md](INSTALL.md) covers the tested combinations and recovery.
 

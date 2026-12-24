@@ -1,4 +1,4 @@
 interface:
   display_name: "Ariadne"
-  short_description: "Run or resume a Ariadne creative project"
+  short_description: "Run or resume Ariadne work and check what "done" means"
   default_prompt: "Use Ariadne to run this project from the current state."

@@ -1,47 +1,63 @@
-# Ariadne 2.4.1
+# Ariadne 2.5.0
 
-Unpublished candidate. Ariadne 2.4.1 fixes the installed product so a fresh
-wheel carries every canonical policy, prepares all creative stages, completes a
-small task to an ACCEPTED Proof Pass receipt, and accepts the documented
-commands from the installed launcher. It adds no dependency and no new workflow
-surface.
+Not published yet. This release makes the downloaded product work, understands
+ordinary requests better, and is smaller.
 
-**Already on 2.4.0?** Install the 2.4.1 wheel with `pip`, then run
+**Already on 2.4.0?** Install the 2.5.0 wheel with `pip`, then run
 `python -m ariadne update`. `python -m ariadne install` only repairs the version
-you already have. Existing projects open and resume unchanged.
+you already have. Existing projects open and resume where they were, including
+one waiting for your approval.
 
-## What was broken and is fixed
+## Fixed
 
-- **Installed runtime carried policies at the wrong path.** The 2.4.0 runtime
-  packed policy files at the bundle root while the runtime read
-  `docs/policies/...`, so S2, S3, S4B and T1 tasks stopped with a missing
-  canonical input. Every canonical policy (including TASK-ROUTING.md) now ships
-  under `docs/policies/`; root `ROUTER.md` and `WORKFLOW.md` remain only as
-  compatibility copies for the shipped 2.4.0 launcher.
-- **Installed launcher did not forward runtime commands.** Commands such as
-  `python -m ariadne migrate` failed on the installed release instead of
-  reaching the active runtime controller. The launcher now forwards every
-  command it does not own to the installed controller.
-- **Rejected design-direction restarts silently disabled motion and assets.**
-  `restart-direction` compared bare policy file names with repo-relative
-  manifest paths, so the linked S3 retry omitted `DESIGN-MOTION.md` and
-  `DESIGN-ASSETS.md` even when the original S3 packet carried them.
-- **Claude reasoner skill checked wrong policy paths.** The adapter's Locate
-  and verify step now names `docs/policies/ROUTER.md` and
-  `docs/policies/WORKFLOW.md`, matching the managed skill.
-- **Documentation commands.** Migration commands now use
-  `python -m ariadne migrate`, and a test checks that every documented
-  Ariadne command and flag exists in the installed product.
+- **The download works.** The 2.4.0 package left its rule files in the wrong
+  folder, so most tasks and four project stages stopped with a missing file.
+- **The installed command runs everything.** `python -m ariadne` now passes
+  commands such as `migrate` and `verify` on to the engine.
+- **Plain requests are understood.** Your agent can say what kind of work you
+  asked for with `--intent`. On 32 requests written by someone other than the
+  author, 30 were typed correctly this way and 23 by the built-in word rules
+  alone. None got more permission than the words allowed.
+- **A project without a saved git commit** is told so in plain words before work
+  starts, and a refused result says why and how to continue.
+- **Ordinary formatted documents work after direction approval.** Bold words and
+  wrapped lines in the design documents no longer stop the build step.
+- **A changed document can be recorded again** with
+  `python -m ariadne record-revision --project <project> --file <document> --reason "<why>"`.
+- **A hand edit to Ariadne's creative records is noticed** and stops the work
+  until the record is restored. This is not tamper-proof against someone who
+  also edits Ariadne's run folder.
+- **Rejecting a design direction** keeps the motion and asset rules in the retry.
 
-The bundled capability list was last checked 2026-09-05 and is past its 90 day
-window, so Ariadne looks for capabilities itself instead of using that list.
+## Smaller
 
-Tests: the installed-product test now runs a bounded task to an ACCEPTED proof
-receipt, returns a lying result that validation refuses, prepares every
-creative stage S1 to S5 from the installed wheel, and checks documented
-commands and flags. Evidence scope remains Windows; macOS and Linux were not
-executed here. The deterministic core stays offline, Codex remains the default
-reasoner, and human gates remain explicit.
+- `--help` shows 12 commands; `--help-all` lists all of them.
+- The one-line-fix job sheet is about a third of its old size.
+- Design job sheets no longer carry internal bookkeeping or the full privacy text.
+- About 29% less shipped code.
+
+## Removed
+
+- The commands `decide`, `decision-trace` and `decision-runtime`, the decision
+  functions of the Python API (`create_decision_batch`, `record_decision`,
+  `inspect_decision` and related), and the built-in Decision Runtime. A 2.4 run
+  that holds decision records still opens and reports them.
+- The verified-intelligence and design-specificity packages.
+
+## Known limits
+
+- **Design quality is not proven.** In one comparison on one brief, pages built
+  with Ariadne scored slightly higher, less than the gap between two runs of the
+  same setup, at about twice the cost.
+- A change request that contains a word such as "publish" or "hide" (for example
+  "fix the publish button") is held back and asks you first.
+- Very vague requests ("is this good?", "deploy it") ask one question.
+- A screenshot or other visual record that changed cannot be recorded again;
+  take a new one.
+- Run on one Windows machine. macOS and Linux were not run. Codex is the default
+  agent; Claude Code and OpenCode were checked for where the skill installs, not
+  in a live session.
+- No first-time-user comprehension test with real people has been done.
 
 ---
 # Ariadne 2.4.0

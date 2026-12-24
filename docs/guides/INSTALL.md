@@ -6,8 +6,8 @@ templates, tests or source code into a project.
 
 ## Requirements
 
-- Python 3.10 or newer.
-- Codex for the `$ariadne` interface.
+- Python 3.10 or newer, and git.
+- An AI coding agent: Codex (the `$ariadne` interface), Claude Code or OpenCode.
 - Internet access to download the initial wheel. The runtime installation from
   that wheel is offline; later updates need internet access.
 
@@ -36,7 +36,7 @@ name, `$ariadne` skill or user-local runtime after installation.
 Run these as your normal user:
 
 ```bash
-python -m pip install --user "https://github.com/tanishkfr/ariadne/releases/download/v2.4.1/ariadne-2.4.1-py3-none-any.whl"
+python -m pip install --user "https://github.com/tanishkfr/ariadne/releases/download/v2.5.0/ariadne-2.5.0-py3-none-any.whl"
 python -m ariadne install
 python -m ariadne doctor
 ```
@@ -56,6 +56,19 @@ create a duplicate.
 
 Social intelligence needs no additional installation or account connection.
 It remains dormant until the user explicitly asks for distribution help.
+
+## Claude Code
+
+The runtime install registers the skill for Codex. For Claude Code, run this
+inside your project after the runtime install:
+
+```bash
+npx skills add tanishkfr/ariadne --skill ariadne -a claude-code
+```
+
+It writes `.claude/skills/ariadne` in that project. The skill finds the runtime
+through `python -m ariadne paths`. The folder layout is checked for 2.5.0; a
+live Claude Code session was not.
 
 ## Install the agent skill through skills.sh
 

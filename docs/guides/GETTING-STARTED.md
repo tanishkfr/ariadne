@@ -20,7 +20,8 @@ That is it. Everything else is detail.
 
 ## Step 1 — Prerequisites
 
-Ariadne itself needs Python 3.10 or newer and Codex. Git, Node.js, pnpm,
+Ariadne needs Python 3.10 or newer, git (small tasks are checked against a saved
+commit) and an AI coding agent such as Codex or Claude Code. Node.js, pnpm,
 hosting accounts and external build tools are not first-run requirements. If a
 project later needs one, Ariadne explains why and waits for the relevant
 approval.
@@ -36,7 +37,7 @@ python --version
 Install the current public version directly from GitHub:
 
 ```bash
-python -m pip install --user "https://github.com/tanishkfr/ariadne/releases/download/v2.4.1/ariadne-2.4.1-py3-none-any.whl"
+python -m pip install --user "https://github.com/tanishkfr/ariadne/releases/download/v2.5.0/ariadne-2.5.0-py3-none-any.whl"
 python -m ariadne install
 python -m ariadne doctor
 ```
