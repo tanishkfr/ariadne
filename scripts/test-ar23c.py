@@ -881,6 +881,40 @@ def ui_task_plan_requires_rendered_acceptance_and_contract_carries_it():
 
 
 @case
+def only_work_that_renders_gets_the_long_job_sheet():
+    require_pytest()
+    template = (ROOT / "templates" / "RETURN-HANDOFF.md").read_text(encoding="utf-8")
+    headings = [line for line in template.splitlines() if line.startswith("## ")]
+    root_cause = (ROOT / "skills" / "root-cause.md").read_text(encoding="utf-8")
+    with workspace() as base:
+        sheets = {}
+        for name, project, request, scope, extra in (
+            ("plain", make_python_project(base), "Fix the failing export in export.py", "export.py", ()),
+            ("rendered", make_ui_project(base), UI_REQUEST, UI_SCOPE, ("--render-serve-dir", ".")),
+        ):
+            code, text = run_cli(
+                "task-start", "--project", str(project), "--request", request,
+                "--scope", scope, "--validate", UI_VALIDATE, *extra,
+            )
+            assert code == 0, text
+            sheets[name] = next(run_root_for(project).glob("*/packet.txt")).read_bytes()
+    plain = sheets["plain"].decode("utf-8")
+    rendered = sheets["rendered"].decode("utf-8").replace("\r\n", "\n")
+    assert len(sheets["plain"]) <= 14000, len(sheets["plain"])
+    assert "QA-POLICY.md |" not in plain and "BEGIN docs/policies/QA-POLICY.md" in rendered
+    assert "# SKILL: root-cause (headline steps)" in plain
+    assert "6. Bind the fix to the defect." in plain and "## Stop conditions" not in plain
+    if "skills/root-cause.md" in rendered:
+        assert root_cause.rstrip() in rendered
+    for heading in headings:
+        assert heading in plain, heading
+    for needed in ("## Worker execution contract", "### Permitted files and systems",
+                   "## Validation commands", "BEGIN ARIADNE RETURN HANDOFF"):
+        assert needed in plain, needed
+    assert "(headline steps)" not in rendered
+
+
+@case
 def non_ui_task_stays_free_of_a_rendered_requirement():
     with workspace() as base:
         project = make_python_project(base)

@@ -1108,12 +1108,6 @@ def task_contract(
     if method_rows:
         methods_section = f"""## Selected methods
 
-> These methods were selected for this task's intent family because their
-> evidence is what the outcome needs. The return handoff must report each one
-> under its "Methods applied" section: what was actually done and what was
-> observed, or that it was not used and why. A method named in a packet is not
-> an executed method; Ariadne records completion only from observed evidence.
-
 {method_rows}
 """
     else:
@@ -1197,10 +1191,6 @@ def task_contract(
 
 {CONTRACT_HEADING}
 
-> This is the bounded contract between the entry plan and the implementation
-> worker for one task. Everything the worker may do is written here; anything
-> else stops for a decision.
-
 **Worker role:** {role}
 
 **Objective:** {request}
@@ -1235,9 +1225,6 @@ by this table. Broad roots, secrets, environment files, and repository control
 directories are never permitted here.
 
 ## Validation commands
-
-> These are the commands Ariadne can independently rerun from the project root.
-> A worker report is not evidence of validation.
 
 | Check | Command | Required | Expected |
 |---|---|---|---|

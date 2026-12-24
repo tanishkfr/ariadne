@@ -250,10 +250,10 @@ TASK_STAGES = {
         "block": 0,
         "project_inputs": [],
         "optional_project_inputs": [],
-        "canonical_inputs": [
-            "docs/policies/QA-POLICY.md",
-            "templates/RETURN-HANDOFF.md",
-        ],
+        "canonical_inputs": ["templates/RETURN-HANDOFF.md"],
+        # Delivered only when the task changes what renders. Such a task also gets
+        # its method documents whole; any other task gets their headline steps.
+        "rendered_inputs": ["docs/policies/QA-POLICY.md"],
         "conditional_inputs": [],
         "allowed_parents": ["T1"],
         "forbidden_inputs": [
@@ -1784,6 +1784,19 @@ def resolve_sources(
     )
 
 
+def method_digest(text: str) -> str:
+    """A method document's output and headline steps; the whole text if it has none."""
+    steps = re.findall(r"(?m)^\d+\. \*\*([^*]+)\*\*", text)
+    if not steps:
+        return text
+    output = re.search(r"(?m)^\*\*Output\*\* \W+(.+)$", text)
+    lines = [text.splitlines()[0] + " (headline steps)"]
+    if output:
+        lines.append("Record: " + output.group(1).strip())
+    lines += [f"{number}. {' '.join(step.split())}" for number, step in enumerate(steps, 1)]
+    return "\n".join(lines)
+
+
 def materialise_sources(
     candidates: list[dict],
     context_plan: dict | None = None,
@@ -1824,8 +1837,14 @@ def materialise_sources(
         reuse_entry = reuse.get(path_id) if isinstance(reuse.get(path_id), dict) else None
         if reuse_entry:
             reason = "UNCHANGED_CACHED_INPUT"
+        content = read(source_path)
+        if candidate.get("digest"):
+            content = method_digest(content)
+        if candidate.get("unquoted"):  # explanatory notes go; every section and marker stays
+            content = re.sub(r"(?m)^>.*(?:\n|$)", "", content)
+            content = re.sub(r"\n{3,}", "\n\n", content)
         entry = source_entry(
-            str(candidate["label"]), source_path, str(candidate["kind"]), read(source_path),
+            str(candidate["label"]), source_path, str(candidate["kind"]), content,
             reuse=reuse_entry, context_reason=reason,
         )
         content_hash = str(entry.get("delivered_content_sha256", ""))
@@ -1939,7 +1958,9 @@ def plan_task_sources(plan: dict, project: Path, args: argparse.Namespace) -> li
             declared_name=document.name,
             selection_reason="the plan selected this approved external skill for the task's family",
         )
-    for name in TASK_STAGES[TASK_PACKET_STAGE]["canonical_inputs"]:
+    spec = TASK_STAGES[TASK_PACKET_STAGE]
+    rendered = bool((plan.get("rendered_acceptance") or {}).get("required"))
+    for name in spec["canonical_inputs"] + (spec["rendered_inputs"] if rendered else []):
         add(name, ROOT / name, "canonical", "canonical", required=True, declared_name=name)
 
     selected = (plan.get("skills") or {}).get("selected") or []
@@ -1955,6 +1976,10 @@ def plan_task_sources(plan: dict, project: Path, args: argparse.Namespace) -> li
                 selection_reason=f"{name} was not selected for this task's intent family",
                 selectable=True, deliverable=True, declared_name=name,
             )
+            candidates[-1]["digest"] = not rendered
+    for candidate in candidates:
+        if candidate["declared_name"] == "templates/RETURN-HANDOFF.md":
+            candidate["unquoted"] = not rendered
 
     delivered_scope = 0
     for raw in ((plan.get("scope") or {}).get("declared") or []):
@@ -1993,7 +2018,7 @@ def task_stage_contract_problems(specs: dict | None = None) -> list[str]:
         problems.append(f"{TASK_PACKET_STAGE} packet prompt missing: {spec.get('prompt')}")
     elif len(fenced_blocks(read(prompt_path))) <= spec.get("block", -1):
         problems.append(f"{TASK_PACKET_STAGE} packet prompt block is unavailable")
-    for source in spec.get("canonical_inputs", []):
+    for source in [*spec.get("canonical_inputs", []), *spec.get("rendered_inputs", [])]:
         if not (ROOT / source).is_file():
             problems.append(f"{TASK_PACKET_STAGE} packet canonical source missing: {source}")
     if spec.get("provider") != "implementation-worker":
@@ -2207,9 +2232,10 @@ def build_packet(
                     if stage == "S4B"
                     else "Ariadne independently validates this result against the task contract. Do not treat a worker self-report as acceptance."
                 ),
-                "Stop and report a conflict, invariant risk, dangerous action, or out-of-scope requirement; do not improvise around it.",
             ]
         )
+        if stage == "S4B":  # a T1 job sheet says this in its prompt and contract
+            lines.append("Stop and report a conflict, invariant risk, dangerous action, or out-of-scope requirement; do not improvise around it.")
         repair_context = worker.get("retry_context")
         if repair_context:
             lines.extend(
@@ -2564,7 +2590,7 @@ def prepare_task(args: argparse.Namespace, context_plan: dict | None = None) -> 
     evidence = output / "evidence"
     evidence.mkdir()
     packet_path = output / PACKET_NAME
-    packet_path.write_text(packet_text, encoding="utf-8")
+    packet_path.write_text(packet_text, encoding="utf-8", newline="\n")
 
     serial_sources = []
     for entry in [prompt] + sources:
