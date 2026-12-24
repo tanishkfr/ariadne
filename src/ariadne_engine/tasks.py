@@ -379,7 +379,8 @@ def interpret(
             resolution_note = "the project already carries Ariadne documents; continue it instead"
 
     write_hits = _matches(WRITE_EVIDENCE, text)
-    deploy_hits = _matches(DEPLOY_EVIDENCE, text) or (["push"] if sentence["ship"] else [])
+    # Asking whether to deploy is not ordering it; an order to leave the machine still stops.
+    deploy_hits = ([] if asks_only else _matches(DEPLOY_EVIDENCE, text)) or (["push"] if sentence["ship"] else [])
     read_only = asks_only or family in READ_ONLY_FAMILIES or (family == "audit" and not sentence["commands"])
     design_obligation = family == "ui-redesign" or (
         family in ("new-project",) and object_kind == "creative"

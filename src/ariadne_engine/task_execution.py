@@ -1994,8 +1994,7 @@ def continuation_point(task: Mapping, *, review_required: bool) -> str:
         "prepared": "run the prepared attempt in a worker adapter (task-run), or perform it in this session and record the return",
         "worker-running": "wait for the worker, or recover the interrupted attempt in the operations log",
         "return-refused": (
-            "the last return was refused: put right what it names and send it again (task-return), "
-            "or give up this attempt (task-run --abandon-open)"
+            "the last return was refused: put right what it names and send it again (task-return)"
         ),
         "repair-pending": "prepare the bounded repair attempt (task-repair) from the recorded validation failure",
         "returned": "run Ariadne's independent validation (task-validate) before anything else",

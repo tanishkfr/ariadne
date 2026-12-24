@@ -933,7 +933,60 @@ SENTENCE_SHAPES = (
     ("make the tests pass", "bug", False),
     ('change the heading to "Why is this broken?"', "feature", False),
     ("the list takes forever to load", "performance", False),
+    ("nothing happens when I click Save", "bug", False),
+    ("fix the footer without touching the header", "bug", False),
+    ("why does it crash, fix it", "bug", False),
+    ("show the price on each card", "feature", False),
+    ("how about adding a footer", "feature", False),
+    ("do a security check on my app", "audit", True),
+    ("fix the login and add a test", "bug", False),
+    ("the images dont load on mobile", "bug", False),
+    ("is the header too big? please make it smaller", "feature", False),
 )
+
+
+# Asking, looking or wondering: none of these may be given write permission.
+ONLY_ASKING = (
+    "How do I add a new page and change the title?",
+    "Does clicking Save update the database and show a confirmation?",
+    "Should I refactor calc.py and split it into two files?",
+    "Why does the page load slowly and show the wrong price?",
+    "What happens if I delete this file and make a new one?",
+    "Can we remove the banner and move the button without breaking mobile?",
+    "Isn't this page slow?",
+    "Doesn't login work?",
+    "Aren't the tests failing?",
+    "Won't that break the build?",
+    "I want an explanation of how auth works",
+    "I'd like a review of my code",
+    "I need your opinion on this page",
+    "I'd like an audit of our security",
+    "Tell me if users will be able to log in",
+    "I'm wondering if users will be able to export CSV",
+    "Show the error log",
+    "Show all the files in this project",
+    "Can you show the current layout?",
+    "Don't make any changes, explain how to fix the form and update the styles",
+    "Take a look at the broken button",
+    "Just checking if the homepage is slow",
+    "How about adding a back-to-top button?",
+    "any idea why it crashes on startup?",
+    "explain how to add dark mode and switch it on",
+    "Should I deploy it?",
+    "I want to know how to remove the banner and add a footer",
+)
+
+
+@case
+def asking_never_grants_permission_to_change():
+    wrong = []
+    with workspace() as base:
+        project = small_site(base)
+        for request in ONLY_ASKING:
+            plan = tasks.plan(request=request, project=project)
+            if plan["write_authorization"] != "none" or plan["status"] == tasks.STATUS_BLOCKED:
+                wrong.append((request, plan["frame"]["family"], plan["status"]))
+    assert not wrong, wrong
 
 
 def small_site(base: Path) -> Path:
@@ -986,6 +1039,21 @@ def scope_and_check_are_suggested_from_the_project_and_never_applied():
         for index in range(5):
             (project / f"total_{index}.py").write_text("def total():\n    pass\n", encoding="utf-8")
         assert tasks.suggested_scope(project, "fix the total function") == []
+
+
+@case
+def a_folder_inside_a_larger_repository_is_told_before_anything_is_prepared():
+    with workspace() as base:
+        outer = make_project(base, "outer")
+        project = outer / "inner"
+        project.mkdir()
+        (project / "export.ts").write_text("export const rows = [];\n", encoding="utf-8")
+        code, text = run_cli(
+            "task-start", "--project", str(project), "--request", BUG_REQUEST,
+            "--scope", "export.ts", "--validate", "npm run test",
+        )
+        assert code == 1 and "inside a larger git project" in text, text
+        assert not run_root_for(project).exists()
 
 
 @case

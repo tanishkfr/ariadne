@@ -2748,13 +2748,27 @@ def _attach_task_run(project: Path, plan: dict, runs: list[Path], args: argparse
 
 def _require_git_commit(project: Path) -> None:
     """Refuse preparation when there is no commit to compare a worker's changes against."""
-    try:
-        found = subprocess.run(
-            ["git", "rev-parse", "--verify", "--quiet", "HEAD"], cwd=project, capture_output=True,
-        ).returncode == 0
-    except OSError:
-        found = False
-    if not found:
+    def git(*arguments: str) -> str:
+        try:
+            done = subprocess.run(["git", *arguments], cwd=project, capture_output=True, text=True)
+        except OSError:
+            return ""
+        return done.stdout.strip() if done.returncode == 0 else ""
+
+    top = git("rev-parse", "--show-toplevel")
+    if top and not os.path.samefile(top, project):
+        # Changes are reported from the top of the repository, so a folder
+        # inside a larger one could never be checked against its own scope.
+        raise RuntimeError_(
+            f"This folder is inside a larger git project ({top}), so Ariadne could not check its changes "
+            "on their own. Nothing was prepared.\n"
+            "To continue, make this folder its own git project (leave passwords and .env files out), "
+            "then ask again:\n"
+            "  git init\n"
+            "  git add <your files>\n"
+            '  git commit -m "before Ariadne"'
+        )
+    if not git("rev-parse", "--verify", "--quiet", "HEAD"):
         raise RuntimeError_(
             "This project has no saved git commit, so Ariadne could not check afterwards what was "
             "changed. Nothing was prepared.\n"
@@ -3241,12 +3255,16 @@ def ingest_task_return(
         )
         TASKX.fail_operation(task, str(operation["operation_id"]), detail=str(exc), state_value="refused")
         write_state(run_root, state)
+        # Only a running attempt has a worker to abandon.
+        give_up = (
+            " To give up this attempt instead: `ariadne.py task-run --project <project> --abandon-open`."
+            if str(attempt.get("state")) == "running" else ""
+        )
         raise RuntimeError_(
             f"{exc}\n"
             "To continue: put right what is named above (restore any file this task was not allowed to "
             "change), then send the return again with `ariadne.py task-return --input <file> --project "
-            "<project>`. To give up this attempt instead: `ariadne.py task-run --project <project> "
-            "--abandon-open`."
+            "<project>`." + give_up
         ) from None
 
 

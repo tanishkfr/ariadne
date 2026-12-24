@@ -9,6 +9,9 @@ A request is split into clauses, and each clause is one of four things:
   exists, so it is a defect (or a speed or looks problem).
 * anything else is ignored.
 
+Once a sentence is asking, the verbs that follow in it are part of the question
+("how do I add a page and change the title?"), not orders.
+
 The verb says what kind of work it is; the last noun of its object says what the
 work is on ("a video player" is a player, "a launch video" is a video). When
 none of that settles one kind of work, the reading says so and the caller asks.
@@ -43,7 +46,7 @@ MAKE = _words("make build create start design write draft record produce generat
 JUDGE = _words("review audit assess critique evaluate rate roast inspect")
 PROVE = _words("verify check confirm validate prove test run")
 LOOK = _words("explain tell describe summarise summarize understand walk read look find search "
-              "investigate analyse analyze compare list teach diagnose profile figure give")
+              "investigate analyse analyze compare list teach diagnose profile figure give know learn")
 SHIP = _words("deploy publish ship release push launch send")
 RESUME = _words("continue resume carry")
 VERBS = FIX | ADD | CHANGE | TIDY | SPEED | RESTYLE | MAKE | JUDGE | PROVE | LOOK | SHIP | RESUME
@@ -56,19 +59,29 @@ POLITE = re.compile(
     r"why don'?t (?:you|we))\b[\s,:]*"
 )
 WANT = re.compile(r"^(?:i|we)(?:'d| would)? (?:want|need|like)\s+(?!to\b)")
+# "don't change X" is not an order; "not loading" and "never saves" are complaints.
 NEGATED = re.compile(r"^(?:don'?t|do not|never|no need to|without|not)\b")
+STILL_A_COMPLAINT = re.compile(r"^(?:never|not)\b")
+# Only a wholesale "change nothing" counts: "without touching the header" still asks for a change.
 HANDS_OFF = re.compile(
-    r"\b(?:(?:don'?t|do not|without) (?:chang|touch|edit|modify|writ|fix)\w*|no (?:code )?changes|"
-    r"(?:just|only) (?:tell|explain|show|look|review|report|answer)\w*|read[- ]only)\b"
+    r"\b(?:(?:don'?t|do not|without) (?:(?:make|making) )?(?:any )?(?:chang|touch|edit|modif|writ|fix)\w*"
+    r"(?! anything else| any other)(?= anything\b| any\b| it\b| yet\b| the code\b| a thing\b|\s*(?:[,.!?;]|$))|"
+    r"no (?:code )?changes|(?:just|only) (?:tell|explain|show|look|review|report|answer)\w*|read[- ]only)\b"
 )
+# What it takes to order something in a sentence that is already asking.
+OUTRIGHT = re.compile(r"\b(?:please|pls|plz|can you|could you|would you|i want you to|go ahead)\b")
 QUESTION = re.compile(
     r"^(?:why|how|what|what's|whats|where|when|which|who|is|are|am|does|did|has|have|was|were|"
-    r"should|shall|can|could|would|will|do (?:you|i|we|they|these|those|the))\b"
+    r"should|shall|can|could|would|will|do (?:you|i|we|they|these|those|the)|"
+    r"(?:isn'?t|aren'?t|doesn'?t|didn'?t|won'?t|can'?t|shouldn'?t|couldn'?t|wouldn'?t|haven'?t|hasn'?t|"
+    r"wasn'?t|weren'?t|don'?t) (?:this|that|it|the|my|our|your|there|you|we|i|these|those))\b"
 )
 # Not an order, but wondering out loud: "any idea why ...", "not sure whether ...".
 WONDERING = re.compile(r"\b(?:why|whether|any idea|wonder\w*|not sure|unsure|curious|thoughts)\b")
 # Everyday two-word verbs, said the one-word way.
 PHRASES = (
+    (r"(?:take|have) a (?:quick )?look(?: at)?", "look at"),
+    (r"just checking", "check"),
     (r"sort(?:ing)? out", "fix"),
     (r"get(?:ting)? rid of", "remove"),
     (r"throw(?:ing)? in", "add"),
@@ -90,9 +103,9 @@ FASTER = re.compile(
 BROKEN = re.compile(
     r"\b(?:broke|broken|breaks?|crash\w*|errors?|exception|fail\w*|bugs?|buggy|freez\w*|frozen|hangs?|"
     r"stuck|leak\w*|off[- ]by[- ](?:one|\d)|wrong\w*|incorrect\w*|glitch\w*|weird|odd|strange|messed up|cut ?off|"
-    r"overlap\w*|misaligned|blank|missing|disappear\w*|unresponsive|jumping|flicker\w*|typos?|does nothing|twice|keeps? \w+ing|no way to|"
+    r"overlap\w*|misaligned|blank|missing|disappear\w*|unresponsive|jumping|flicker\w*|typos?|does nothing|nothing happens|twice|keeps? \w+ing|no way to|"
     r"(?:looks?|feels?|is|seems?) off|"
-    r"(?:doesn'?t|does not|won'?t|will not|isn'?t|is not|aren'?t|are not|not|can'?t|cannot|stopped|never) "
+    r"(?:doesn'?t|does not|don'?t|do not|didn'?t|won'?t|will not|isn'?t|is not|aren'?t|are not|not|can'?t|cannot|stopped|never) "
     r"(?:\w+ )?(?:work|load|show|open|save|send|respond|submit|render|play|appear|start|log|sign|close)\w*)\b"
 )
 DATED = re.compile(r"\b(?:ugly|boring|dated|outdated|cheap|generic|bland|cluttered|amateur\w*|plain|old[- ]fashioned)\b")
@@ -103,6 +116,8 @@ STYLISH = re.compile(
 TIDIER = re.compile(r"\b(?:readable|maintainable|simpler|cleaner code|less (?:messy|repetiti\w*)|"
                     r"unused|dead code|duplicat\w*)\b")
 WORKING = re.compile(r"\b(?:work|works|working|pass|passes|stop \w+ing)\b")
+# Says nothing about what should be different.
+VAGUE = re.compile(r"\b(?:better|good|great|nice|cool\w*|awesome|right)\b")
 GOODNESS = re.compile(r"\b(?:good|any good|bad|ok|okay|solid|secure|safe|clean|well[- ]written|ready)\b")
 
 # Things that stand on their own: asking for one starts a new piece of work.
@@ -120,7 +135,10 @@ VISUAL = LOOKS | SITES | _words(
     "text font heading title"
 )
 ANAPHOR = ("it", "this", "that", "things")
-OPINION = _words("review audit critique feedback opinion thoughts")
+OPINION = _words("review audit critique feedback opinion thoughts check")
+# Wanting one of these is wanting to be told something.
+TOLD = OPINION | _words("explanation summary report walkthrough answer advice overview idea ideas")
+PLACED = re.compile(r"^(?:on|under|above|below|next to|beside)\b")
 CUT = re.compile(
     r"\b(?:for|about|of|with|to|in|on|at|from|that|which|so|using|where|when|because|into|like|as|by)\b"
 )
@@ -157,11 +175,15 @@ def _command(verb: str, rest: str, sentence: str) -> tuple[str, str]:
         return CONTINUE, "continue-project"
     if verb in SHIP:
         return LEAVE, ""
-    if head in OPINION or verb in JUDGE:
+    if verb in JUDGE or (head in OPINION and verb in LOOK | PROVE | MAKE):
         return READ, "audit"
     if verb in PROVE:
         return READ, "verification"
-    if verb in LOOK or (verb == "show" and rest.startswith(("me", "us"))):
+    # "show the price on each card" places something; "show the error log" asks to see it.
+    seeing = verb == "show" and (
+        rest.startswith(("me", "us")) or sentence.endswith("?") or not PLACED.match(tail)
+    )
+    if verb in LOOK or seeing:
         if SLOW.search(sentence) or FASTER.search(sentence):
             return READ, "performance"
         return READ, "bug" if BROKEN.search(sentence) else "research"
@@ -173,6 +195,8 @@ def _command(verb: str, rest: str, sentence: str) -> tuple[str, str]:
         return WRITE, "refactor"
     if verb in RESTYLE:
         return WRITE, "refactor" if head in CODE else "ui-redesign"
+    if head in ("test", "tests") and verb in ADD | MAKE and not definite:
+        return WRITE, "tests"
     if verb in ADD:
         return WRITE, "feature"
     if verb in CHANGE:
@@ -200,7 +224,8 @@ def _command(verb: str, rest: str, sentence: str) -> tuple[str, str]:
             return WRITE, "refactor"
         if STYLISH.search(wanted) and (head in VISUAL or head in ANAPHOR):
             return WRITE, "ui-redesign"
-        return WRITE, "" if head in ANAPHOR or not head else "feature"
+        unsaid = head in ANAPHOR and (not wanted.strip() or VAGUE.search(wanted))
+        return WRITE, "" if unsaid or not head else "feature"
     if alone or re.search(r"\blanding page\b", rest):
         return WRITE, "new-project"
     return WRITE, "feature" if head else ""
@@ -239,60 +264,71 @@ def read(request: str) -> dict:
     complaints: list[str] = []
     for sentence in (part for part in re.split(r"(?<=[.!?;])\s+", text) if part):
         asked = False
+        why = False
         for clause in _clauses(sentence):
             bare, polite = _strip_polite(clause)
-            if not bare or NEGATED.match(bare):
+            if not bare:
                 continue
-            if "be able to" in bare and not QUESTION.match(bare):
-                orders.append((WRITE, "feature"))
+            # "how about adding a footer" suggests an order; with "?" it only asks.
+            if bare.startswith("how about ") and not sentence.endswith("?"):
+                word, _, rest = bare[len("how about "):].partition(" ")
+                stem = word.removesuffix("ing")
+                if word != stem:
+                    bare, polite = f"{stem if stem in VERBS else stem + 'e'} {rest}", True
+            verb, _, rest = bare.partition(" ")
+            question = bool(QUESTION.match(bare)) and not (polite and verb in VERBS)
+            if NEGATED.match(bare) and not question and not WONDERING.search(bare):
+                if not (STILL_A_COMPLAINT.match(bare) and BROKEN.search(bare)):
+                    continue
+            if question:
+                questions.append(sentence)
+                asked = True
+                why = why or bare.startswith(("why", "what's wrong", "whats wrong"))
                 continue
+            outright = bool(OUTRIGHT.search(clause))
             want = WANT.match(bare)
             if want:
                 wanted = bare[want.end():]
                 head, definite, tail = _head(wanted)
-                if not head:
-                    family = ""
-                elif definite or tail.startswith("to be"):
-                    family = "ui-redesign" if STYLISH.search(tail) else "feature"
-                else:
-                    family = "new-project" if head in MEDIA | SITES else "feature"
-                orders.append((WRITE, family))
-                continue
-            if bare.startswith("how about "):
-                # "how about adding a footer" is a suggestion, so an order.
-                word, _, rest = bare[len("how about "):].partition(" ")
-                stem = word.removesuffix("ing")
-                if word != stem:
-                    bare = f"{stem if stem in VERBS else stem + 'e'} {rest}"
-            verb, _, rest = bare.partition(" ")
-            question = bool(QUESTION.match(bare)) and not (polite and verb in VERBS)
-            if verb == "do" and not question:
-                verb = "give"
-            # After a question, "... and how is it done" stays a question, while
-            # "... and fix it" is still an order.
-            if question:
-                questions.append(sentence)
-                asked = True
-                continue
-            resumes = verb in ("keep", "pick") and rest.startswith(("going", "working", "up"))
-            if verb in VERBS or resumes:
-                if STATEMENT.match(bare):
-                    complaints.append(bare)
-                elif asked and not rest:
+                if asked and not outright:
                     continue
-                else:
-                    orders.append(_command(verb, rest.strip(), sentence))
+                if head in TOLD:
+                    orders.append((READ, "audit" if head in OPINION else "research"))
+                elif head and head != "help":
+                    if definite or tail.startswith("to be"):
+                        family = "ui-redesign" if STYLISH.search(tail) else "feature"
+                    else:
+                        family = "new-project" if head in MEDIA | SITES else "feature"
+                    orders.append((WRITE, family))
+                continue
+            if verb == "do":
+                verb = "give"
+            resumes = verb in ("keep", "pick") and rest.startswith(("going", "working", "up"))
+            if (verb in VERBS or resumes) and not STATEMENT.match(bare):
+                # "why does it crash, fix it" still orders the fix.
+                fixes = verb in FIX and why and not sentence.endswith("?")
+                if asked and not outright and not fixes:
+                    continue
+                mode, family = _command(verb, rest.strip(), sentence)
+                orders.append((mode, family))
+                # "explain how to add it and switch it on": the rest is asked about.
+                if mode == READ and re.search(r"\b(?:how|what|whether|if|why|where)\b", rest):
+                    asked = True
+                    why = why or "why" in rest
                 continue
             if polite and verb == "help":
                 continue
             if WONDERING.search(bare):
                 questions.append(sentence)
                 asked = True
-            elif SLOW.search(bare) or BROKEN.search(bare) or DATED.search(bare):
-                complaints.append(bare)
+                why = why or "why" in bare
             elif sentence.endswith("?"):
                 questions.append(sentence)
                 asked = True
+            elif "be able to" in bare and not asked:
+                orders.append((WRITE, "feature"))
+            elif SLOW.search(bare) or BROKEN.search(bare) or DATED.search(bare):
+                complaints.append(bare)
 
     writes = [family for mode, family in orders if mode == WRITE]
     reads = [family for mode, family in orders if mode == READ]
@@ -306,7 +342,8 @@ def read(request: str) -> dict:
     elif writes and re.search(r"\bfrom scratch\b|\bnew project\b", text):
         family, reason = "new-project", "it declares a new project"
     elif writes:
-        named = list(dict.fromkeys(item for item in writes if item))
+        named = list(dict.fromkeys(item for item in writes if item and item != "tests"))
+        named = named or (["feature"] if "tests" in writes else [])
         for winner, loser in (("performance", "bug"), ("refactor", "performance"), ("refactor", "bug")):
             if winner in named and loser in named:
                 named.remove(loser)
@@ -348,7 +385,7 @@ def read(request: str) -> dict:
     return {
         "family": family,
         "read_only": bool(read_only),
-        "commands": writes,
+        "commands": ["feature" if item == "tests" else item for item in writes],
         "conflict": conflict,
         "ship": any(mode == LEAVE for mode, _ in orders),
         "question": bool(questions) and not writes,
