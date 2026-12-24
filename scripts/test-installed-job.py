@@ -54,8 +54,19 @@ def clean_environment() -> dict[str, str]:
     env = dict(os.environ)
     for key in list(env):
         upper = key.upper()
-        if upper in {
-            "PYTHONPATH", "PYTHONHOME", "PYTHONSTARTUP", "VIRTUAL_ENV",
+        if upper == "PYTHONPATH":
+            # Nothing may be imported from this checkout. Entries outside it stay,
+            # so a clock shim or coverage hook also reaches the installed product.
+            outside = [
+                entry for entry in env[key].split(os.pathsep)
+                if entry and not Path(entry).resolve().is_relative_to(ROOT)
+            ]
+            if outside:
+                env[key] = os.pathsep.join(outside)
+            else:
+                env.pop(key)
+        elif upper in {
+            "PYTHONHOME", "PYTHONSTARTUP", "VIRTUAL_ENV",
             "CONDA_PREFIX", "ARIADNE_HOME", "ARIADNE_DATA_HOME",
             "ARIADNE_SKILL_HOME", "CODEX_HOME",
         } or upper.startswith("ARIADNE_LIVE_"):
