@@ -3,10 +3,12 @@
 Ariadne v2 reads v1 projects. It does not rewrite one until you ask, and it never
 invents authority while doing it.
 
-> These commands run through the active runtime controller, not the installer.
-> From the runtime root, use `python scripts/ariadne.py migrate ...`;
-> `python -m ariadne` manages installation and does not expose `migrate`.
-> Normal `$ariadne` use can run the same dry-run before writing anything.
+> These commands run through the active runtime controller. The launcher
+> forwards commands it does not own to that controller, so
+> `python -m ariadne migrate ...` and `python -m ariadne verify ...` work from an
+> installed release; from a runtime root you can also use
+> `python scripts/ariadne.py migrate ...`. Normal `$ariadne` use can run the same
+> dry-run before writing anything.
 
 - **v1 project documents stay where they are.** `PROJECT.md`, `DESIGN.md`,
   `AGENTS.md`, `HANDOFF.md`, `QA.md` and `RESEARCH.md` are read as legacy

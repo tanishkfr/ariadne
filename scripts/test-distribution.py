@@ -219,6 +219,35 @@ def self_test() -> int:
             "running the installed controller preserves the immutable runtime",
             runtime_help.returncode == 0 and not cli.runtime_problems(runtime_140),
         )
+        case(
+            "launcher keeps priority for its own commands and forwards unknown runtime commands",
+            cli._forwarded_command(["--data-home", "x", "verify", "--project", "p"]) == (2, "verify")
+            and cli._forwarded_command(["install", "--codex-baseline"]) is None
+            and cli._forwarded_command(["doctor"]) is None
+            and cli._forwarded_command(["--version"]) is None
+            and cli._forwarded_command([]) is None,
+        )
+        forwarded_help = cli.forward_to_runtime(home, ["verify", "--help"])
+        forwarded_unknown = cli.forward_to_runtime(home, ["no-such-runtime-command"])
+        case(
+            "launcher forwards runtime commands with the runtime's own exit code",
+            forwarded_help == 0 and forwarded_unknown == 2,
+        )
+        empty_home = root / "empty-user-data"
+        empty_output = io.StringIO()
+        with redirect_stdout(empty_output):
+            not_installed_code = cli.main(["--data-home", str(empty_home), "verify", "--help"])
+        case(
+            "forwarding without an installed runtime gives a plain message",
+            not_installed_code == 2
+            and "not installed" in empty_output.getvalue()
+            and "Traceback" not in empty_output.getvalue(),
+        )
+        installed_code = cli.main(["--data-home", str(home), "verify", "--help"])
+        case(
+            "launcher --data-home selects the runtime a forwarded command uses",
+            installed_code == 0,
+        )
         case("fresh install registers one managed skill", not cli.skill_problems(runtime_140, target))
         history_rows = [
             json.loads(line)

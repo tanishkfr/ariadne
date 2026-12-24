@@ -18,6 +18,7 @@ import re
 import runpy
 import shutil
 import stat
+import subprocess
 import sys
 import tempfile
 import types
@@ -77,6 +78,11 @@ V151_REQUIRED_RUNTIME_FILES = {
 V153_REQUIRED_RUNTIME_FILES = {
     CODEX_BASELINE_RELATIVE.as_posix(),
 }
+LAUNCHER_COMMANDS = frozenset({
+    "install", "update", "rollback", "doctor", "uninstall",
+    "enable-claude", "disable-claude", "codex-baseline", "paths",
+})
+LAUNCHER_VALUE_FLAGS = ("--data-home", "--skill-home", "--claude-skill-home", "--codex-home")
 
 
 class ProductError(RuntimeError):
@@ -1242,6 +1248,73 @@ def first_run_message(pointer: dict, codex_available: bool) -> None:
         print("\nNext: install or open Codex, then type $ariadne in your project.")
 
 
+def _forwarded_command(argv: list[str]) -> tuple[int, str] | None:
+    """Return the index and name of a runtime command the launcher does not own.
+
+    Launcher commands keep priority. Global launcher flags before the command are
+    consumed here; the runtime receives the command and its own arguments exactly
+    as written.
+    """
+    index = 0
+    while index < len(argv):
+        token = argv[index]
+        if token in ("--version", "--help", "-h"):
+            return None
+        if token in LAUNCHER_VALUE_FLAGS:
+            index += 2
+            continue
+        if any(token.startswith(flag + "=") for flag in LAUNCHER_VALUE_FLAGS):
+            index += 1
+            continue
+        if token.startswith("-"):
+            index += 1
+            continue
+        if token in LAUNCHER_COMMANDS:
+            return None
+        return index, token
+    return None
+
+
+def _global_option(argv: list[str], name: str) -> str | None:
+    """Read a launcher global option before the command without parsing runtime flags."""
+    index = 0
+    while index < len(argv):
+        token = argv[index]
+        if token == name and index + 1 < len(argv):
+            return argv[index + 1]
+        if token.startswith(name + "="):
+            return token.split("=", 1)[1]
+        if token in LAUNCHER_VALUE_FLAGS:
+            index += 2
+            continue
+        if token.startswith("-") or token in LAUNCHER_COMMANDS:
+            index += 1
+            continue
+        break
+    return None
+
+
+def forward_to_runtime(home: Path, arguments: list[str]) -> int:
+    """Run a runtime controller command from the active installed runtime."""
+    current = current_install(home)
+    if current is None:
+        raise ProductError("Ariadne is not installed yet; run 'python -m ariadne install' first")
+    runtime = Path(current["runtime_root"])
+    problems = runtime_problems(runtime)
+    if problems:
+        raise ProductError("The active runtime is damaged: " + "; ".join(problems))
+    script = runtime / "scripts" / "ariadne.py"
+    if not script.is_file():
+        raise ProductError(f"The active runtime has no runtime controller: {script}")
+    environment = os.environ.copy()
+    environment["ARIADNE_DATA_HOME"] = str(home)
+    completed = subprocess.run(
+        [sys.executable, str(script), *arguments],
+        env=environment,
+    )
+    return completed.returncode
+
+
 def parser() -> argparse.ArgumentParser:
     value = argparse.ArgumentParser(prog="ariadne", description="Install and maintain Ariadne.")
     value.add_argument("--version", action="store_true", help="show the active Ariadne version")
@@ -1275,7 +1348,23 @@ def parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = parser().parse_args(argv)
+    raw_argv = list(sys.argv[1:] if argv is None else argv)
+    forwarded = _forwarded_command(raw_argv)
+    if forwarded is not None:
+        command_index, _command = forwarded
+        data_home = _global_option(raw_argv, "--data-home")
+        forward_home = Path(data_home).expanduser().resolve() if data_home else user_data_home()
+        try:
+            return forward_to_runtime(forward_home, raw_argv[command_index:])
+        except ProductError as exc:
+            print(f"Ariadne stopped safely: {exc}")
+            print("No project files were changed.")
+            return 2
+        except (PermissionError, OSError) as exc:
+            print(f"Ariadne stopped safely: a permission or filesystem error occurred: {exc}")
+            print("The active installation and project files were not intentionally changed.")
+            return 2
+    args = parser().parse_args(raw_argv)
     home = Path(args.data_home).expanduser().resolve() if args.data_home else user_data_home()
     target = Path(args.skill_home).expanduser().resolve() if args.skill_home else skill_target()
     claude_target = (
