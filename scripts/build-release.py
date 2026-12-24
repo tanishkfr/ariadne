@@ -31,12 +31,16 @@ PYPROJECT_PATH = ROOT / "pyproject.toml"
 LICENSE_PATH = ROOT / "LICENSE"
 REPOSITORY_URL = "https://github.com/tanishkfr/ariadne"
 RUNTIME_TOP_LEVEL = [
-    "VERSION", "LICENSE", "ROUTER.md", "WORKFLOW.md", "DESIGN-TASTE.md", "DESIGN-MOTION.md",
-    "DESIGN-ASSETS.md", "QA-POLICY.md", "EVALUATION-RUBRICS.md",
-    "LIBRARY-POLICY.md", "RESEARCH-POLICY.md", "PRIVACY-POLICY.md",
-    "MODEL-ROUTING.md", "BUDGET-POLICY.md", "CONTENT-SYSTEM.md", "WRITING-POLICY.md",
+    "VERSION", "LICENSE",
+    # Compatibility copies only: the shipped 2.4.0 launcher refuses an update
+    # bundle without root ROUTER.md and WORKFLOW.md. Every canonical policy is
+    # carried under docs/policies/ at the same path as the source checkout.
+    "ROUTER.md", "WORKFLOW.md",
 ]
-RUNTIME_TREES = ["prompts", "templates", "modes", "skills", "adapters", "references", "src/ariadne_engine"]
+RUNTIME_TREES = [
+    "docs/policies", "prompts", "templates", "modes", "skills", "adapters", "references",
+    "src/ariadne_engine",
+]
 RUNTIME_SCRIPTS = [
     "scripts/ariadne.py", "scripts/prepare-stage.py",
     "scripts/creative-intelligence.py", "scripts/creative-operations.py",
@@ -122,23 +126,13 @@ def tracked_dirty() -> list[str]:
 
 
 
-# Public-repository layout: policy files live under docs/policies/ but are
-# packed at the runtime bundle root so the engine's source paths are unchanged.
+# Public-repository layout: every policy file lives under docs/policies/ and is
+# packed at that same path. Root ROUTER.md and WORKFLOW.md remain only as
+# compatibility copies for the shipped 2.4.0 launcher, which refuses an update
+# bundle without them; no other policy is duplicated at the root.
 RUNTIME_SOURCE_OVERRIDES: dict[str, str] = {
     "ROUTER.md": "docs/policies/ROUTER.md",
     "WORKFLOW.md": "docs/policies/WORKFLOW.md",
-    "DESIGN-TASTE.md": "docs/policies/DESIGN-TASTE.md",
-    "DESIGN-MOTION.md": "docs/policies/DESIGN-MOTION.md",
-    "DESIGN-ASSETS.md": "docs/policies/DESIGN-ASSETS.md",
-    "QA-POLICY.md": "docs/policies/QA-POLICY.md",
-    "EVALUATION-RUBRICS.md": "docs/policies/EVALUATION-RUBRICS.md",
-    "LIBRARY-POLICY.md": "docs/policies/LIBRARY-POLICY.md",
-    "RESEARCH-POLICY.md": "docs/policies/RESEARCH-POLICY.md",
-    "PRIVACY-POLICY.md": "docs/policies/PRIVACY-POLICY.md",
-    "MODEL-ROUTING.md": "docs/policies/MODEL-ROUTING.md",
-    "BUDGET-POLICY.md": "docs/policies/BUDGET-POLICY.md",
-    "CONTENT-SYSTEM.md": "docs/policies/CONTENT-SYSTEM.md",
-    "WRITING-POLICY.md": "docs/policies/WRITING-POLICY.md",
 }
 
 
@@ -346,6 +340,27 @@ def self_test() -> int:
             runtime_content = b"\n".join(
                 archive.read(name) for name in sorted(names) if not name.endswith("/")
             ).lower()
+            root_compat = {
+                name: archive.read(name) == archive.read(f"docs/policies/{name}")
+                for name in ("ROUTER.md", "WORKFLOW.md")
+            }
+        source_policies = sorted(
+            path.name for path in (ROOT / "docs" / "policies").glob("*.md")
+        )
+        case(
+            "runtime carries every canonical policy under docs/policies",
+            bool(source_policies)
+            and all(f"docs/policies/{name}" in names for name in source_policies)
+            and "docs/policies/TASK-ROUTING.md" in names,
+        )
+        case(
+            "runtime root keeps only ROUTER.md and WORKFLOW.md as compatibility copies",
+            all(root_compat.values())
+            and not any(
+                name in names for name in source_policies
+                if name not in ("ROUTER.md", "WORKFLOW.md")
+            ),
+        )
         case("release carries its internal file manifest", embedded["source_commit"] == "fixture-commit")
         case(
             "runtime includes managed skill, controller, and optional reasoner adapter",

@@ -33,12 +33,13 @@ Resolve the runtime root in this order:
    step to find a user-global managed runtime. If `paths` is unavailable, try
    `~/.agents/skills/ariadne/references/installation.json` directly.
 4. The repository root containing this skill only when `scripts/ariadne.py`,
-   `ROUTER.md`, and `WORKFLOW.md` are present (Ariadne's own checkout).
+   `docs/policies/ROUTER.md`, and `docs/policies/WORKFLOW.md` are present
+   (Ariadne's own checkout and an installed runtime both carry those paths).
 
 `references/installation.example.json` is illustrative; never treat it as the
 active pointer. The root is valid only when its release manifest, version, file
-hashes and managed skill agree, and `scripts/ariadne.py`, `ROUTER.md`, and
-`WORKFLOW.md` exist. If validation fails, stop with the supported repair or
+hashes and managed skill agree, and `scripts/ariadne.py`,
+`docs/policies/ROUTER.md`, and `docs/policies/WORKFLOW.md` exist. If validation fails, stop with the supported repair or
 update procedure. Do not reconstruct policies from this skill or from
 conversation history.
 
