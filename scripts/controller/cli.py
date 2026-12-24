@@ -3,9 +3,31 @@
 from __future__ import annotations
 
 
+COMMON_COMMANDS = (
+    "start", "status", "advance", "discover", "task-plan", "task-start", "task-run", "task-return",
+    "task-status", "task-accept", "approve-gate", "verify",
+)
+
+
+def shorten_help(p: argparse.ArgumentParser, sub) -> None:
+    """--help shows the commands a person needs; --help-all lists all. All stay callable."""
+    every = list(sub._choices_actions)
+
+    class HelpAll(argparse.Action):
+        def __call__(self, parser, namespace, values, option_string=None):
+            sub._choices_actions[:] = every
+            sub.metavar = None
+            parser.print_help()
+            parser.exit()
+
+    p.add_argument("--help-all", action=HelpAll, nargs=0, help="list every command")
+    sub._choices_actions[:] = [action for action in every if action.dest in COMMON_COMMANDS]
+    sub.metavar = "command"
+
+
 def parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--self-test", action="store_true")
+    p = argparse.ArgumentParser(description="Run an Ariadne project or task. Most people need only these.")
+    p.add_argument("--self-test", action="store_true", help=argparse.SUPPRESS)
     p.add_argument("--version", action="store_true", help="print the runtime version and engine contract")
     sub = p.add_subparsers(dest="command")
 
@@ -850,6 +872,7 @@ def parser() -> argparse.ArgumentParser:
     tool_packs_p.add_argument("--skill", action="append", help="a selected skill (repeatable)")
     tool_packs_p.add_argument("--capability", action="append", help="a required capability (repeatable)")
     tool_packs_p.add_argument("--json", action="store_true")
+    shorten_help(p, sub)
     return p
 
 

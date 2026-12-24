@@ -1242,8 +1242,10 @@ def listed_positional_choices(help_text: str) -> set[str]:
 
 
 def known_command_names(inst: Installed) -> tuple[set[str], set[str]]:
+    help_flag = "--help-all" if (inst.runtime / "scripts" / "controller").is_dir() else "--help"
     runtime_help = run_process(
-        [str(inst.venv_python), str(inst.runtime / "scripts" / "ariadne.py"), "--help"],
+        # 2.5 lists every command under --help-all; a 2.4 runtime has only --help.
+        [str(inst.venv_python), str(inst.runtime / "scripts" / "ariadne.py"), help_flag],
         cwd=inst.workspace, env=inst.env, timeout=120,
     )
     launcher_help = inst.launcher("--help", timeout=120)
