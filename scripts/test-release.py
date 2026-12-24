@@ -449,13 +449,26 @@ def self_test() -> int:
         problems = release.artifact_problems(sandbox / "dist")
         case("built artifacts match their manifest and checksums", problems == [])
         descriptor_path = sandbox / "dist" / "ariadne-release.json"
-        original_descriptor = descriptor_path.read_text(encoding="utf-8")
-        descriptor = json.loads(original_descriptor)
+        original_descriptor = descriptor_path.read_bytes()
+        descriptor = json.loads(original_descriptor.decode("utf-8"))
         descriptor["sha256"] = "0" * 64
         descriptor_path.write_text(json.dumps(descriptor, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         case("a stale artifact hash fails verification", release.artifact_problems(sandbox / "dist") != [])
-        descriptor_path.write_text(original_descriptor, encoding="utf-8")
+        descriptor_path.write_bytes(original_descriptor)
         case("the restored descriptor passes verification again", release.artifact_problems(sandbox / "dist") == [])
+
+        notes_path = ROOT / "RELEASE-NOTES.md"
+        original_notes = notes_path.read_bytes()
+        try:
+            notes_path.write_bytes(original_notes.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
+            crlf_built = backend.build(sandbox / "crlf-dist", allow_dirty=True, source_commit="fixture-commit")
+        finally:
+            notes_path.write_bytes(original_notes)
+        case(
+            "published text files have no Windows line endings, whatever the checkout has",
+            not any(b"\r" in path.read_bytes() for path in (sandbox / "crlf-dist").iterdir()
+                    if path.suffix in {".md", ".json", ".txt", ".sha256"}),
+        )
 
     case(
         "the decision-intelligence contract and schema are declared and readable",

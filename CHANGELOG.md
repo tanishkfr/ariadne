@@ -31,6 +31,9 @@ a with/without comparison on a design brief.
 - Design job sheets carry the worker's privacy rules and a short view of the
   records instead of raw bookkeeping. The build sheet adds two finish checks at
   390 and 1440.
+- The release files come out the same whatever line endings the checkout has.
+  Cause: two builds of one commit gave different checksums, and a Windows-made
+  checksum list cannot be checked with `sha256sum -c` on Mac or Linux.
 - The bundled capability list was rechecked on 2026-12-25.
 
 **Removed.** The bounded Decision Runtime and decision records: the `decide`,

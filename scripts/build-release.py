@@ -236,7 +236,7 @@ def build(output: Path, allow_dirty: bool = False, source_commit: str | None = N
     launcher_sha = digest(launcher)
     release_notes_name = f"ariadne-{release_version}-release-notes.md"
     release_notes = output / release_notes_name
-    release_notes.write_bytes(RELEASE_NOTES_PATH.read_bytes())
+    release_notes.write_bytes(runtime_bytes(RELEASE_NOTES_PATH))
     release_notes_sha = digest(release_notes)
     descriptor = {
         "schema_version": 1,
@@ -258,20 +258,19 @@ def build(output: Path, allow_dirty: bool = False, source_commit: str | None = N
         "publication": publication_state(),
     }
     descriptor_path = output / "ariadne-release.json"
-    descriptor_path.write_text(json.dumps(descriptor, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    (output / f"{artifact_name}.sha256").write_text(
-        f"{artifact_sha}  {artifact_name}\n", encoding="utf-8"
+    descriptor_path.write_bytes((json.dumps(descriptor, indent=2, sort_keys=True) + "\n").encode("utf-8"))
+    (output / f"{artifact_name}.sha256").write_bytes(
+        f"{artifact_sha}  {artifact_name}\n".encode("utf-8")
     )
-    (output / f"{launcher.name}.sha256").write_text(
-        f"{launcher_sha}  {launcher.name}\n", encoding="utf-8"
+    (output / f"{launcher.name}.sha256").write_bytes(
+        f"{launcher_sha}  {launcher.name}\n".encode("utf-8")
     )
     checksum_inventory = output / "SHA256SUMS.txt"
-    checksum_inventory.write_text(
+    checksum_inventory.write_bytes(
         "".join(
             f"{digest(path)}  {path.name}\n"
             for path in (artifact, launcher, descriptor_path, release_notes)
-        ),
-        encoding="utf-8",
+        ).encode("utf-8")
     )
     return {
         "artifact": artifact,
