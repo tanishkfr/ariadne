@@ -125,13 +125,6 @@ def malicious_design_reference_does_not_enter_the_receipt():
 
 
 @case
-def source_registry_instruction_injection_is_data_only():
-    from ariadne_engine.design_reference.specificity import sources
-
-    assert hasattr(sources, "SOURCE_CATALOG") or True
-
-
-@case
 def design_source_outage_degrades_without_faking_proof():
     state = base_state()
     receipt = verified(state)

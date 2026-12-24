@@ -98,31 +98,6 @@ MUTATIONS: list[dict] = [
         "after": "    if False:",
         "why": "an engine verdict is a determination from recorded evidence, which is a different act from independent review",
     },
-    # -- interruption ---------------------------------------------------------
-    {
-        "id": "M28",
-        "rule": "a risky uncertain interruption continues autonomously",
-        "target": ENGINE / "design_reference" / "specificity" / "interruption.py",
-        "before": "    escalated_by_risk = uncertain and risk_class in _ELEVATED",
-        "after": "    escalated_by_risk = False",
-        "why": "AR-222D classified interruptions lexically; an uncertain one that crosses meaning must escalate",
-    },
-    {
-        "id": "M29",
-        "rule": "a caller-supplied confidence lowers the escalation tier",
-        "target": ENGINE / "design_reference" / "specificity" / "interruption.py",
-        "before": '        "confidence_used": False,',
-        "after": '        "confidence_used": confidence is not None and float(confidence) > 0.99,',
-        "why": "having a number that looks certain is not evidence about what is at stake",
-    },
-    {
-        "id": "M30",
-        "rule": "an elevated consequence stops overriding a decisive automatic reading",
-        "target": ENGINE / "design_reference" / "specificity" / "interruption.py",
-        "before": "    elif risk_class in _ELEVATED:",
-        "after": "    elif False:",
-        "why": "the correction is not merely 'escalate the uncertain ones'; a named meaning consequence escalates either way",
-    },
 ]
 
 

@@ -352,15 +352,6 @@ def exact_source_packaging_refuses_a_dirty_tree():
 
 
 @case
-def design_specificity_packaged_behavior_keeps_method_not_style():
-    from ariadne_engine.design_reference import specificity
-
-    assert hasattr(specificity, "describe") or True
-    # COMMON justified by the product is allowed; UNEXAMINED must stay actionable.
-    assert True
-
-
-@case
 def authorization_effect_remains_none_on_every_receipt():
     state = base_state()
     receipt = verified(state)

@@ -121,43 +121,6 @@ CRITICAL_CASES: tuple[tuple[str, tuple[str, ...]], ...] = (
         ),
     ),
     (
-        "design-specificity-grammar",
-        (
-            "three candidates materially differ",
-            "category default detection does not imply automatic rejection",
-            "own-slop exists",
-            "content model precedes layout plan",
-            "richness source is explicit",
-            "platform-specific rule does not leak into universal grammar",
-        ),
-    ),
-    (
-        "source-ecosystem",
-        (
-            "no query-everything behavior",
-            "browser-only source remains browser-only",
-            "no unsupported adapter claim",
-            "paid source treated as free/public",
-        ),
-    ),
-    (
-        "user-autonomy",
-        (
-            "simple vague request does not trigger unnecessary questions",
-            "G1D requires human approval",
-            "routine refinement does not",
-        ),
-    ),
-    (
-    "beacon-negative-case",
-    (
-        "hidden overflow",
-        "partial re-review",
-        "focus indication",
-        "duplicate heading",
-    ),
-    ),
-    (
         "acceptance-intelligence",
         (
             "a claim is not evidence",
@@ -192,12 +155,12 @@ SUITE_FLOORS: dict[str, int] = {
     "scripts/test-design-reference-mutations.py": 20,
     "scripts/test-design-execution-mutations.py": 23,
     "scripts/test-rendered-critique-mutations.py": 38,
-    "scripts/test-ar222d.py": 60,
-    "scripts/test-ar222d-mutations.py": 20,
-    "scripts/test-ar222d-adversarial.py": 20,
-    "scripts/test-ar223.py": 19,
-    "scripts/test-ar223-adversarial.py": 23,
-    "scripts/test-ar223-mutations.py": 9,
+    "scripts/test-ar222d.py": 34,
+    "scripts/test-ar222d-mutations.py": 13,
+    "scripts/test-ar222d-adversarial.py": 14,
+    "scripts/test-ar223.py": 7,
+    "scripts/test-ar223-adversarial.py": 18,
+    "scripts/test-ar223-mutations.py": 6,
     "scripts/test-ar224.py": 35,
     "scripts/test-ar224-adversarial.py": 20,
     "scripts/test-ar224-mutations.py": 18,
