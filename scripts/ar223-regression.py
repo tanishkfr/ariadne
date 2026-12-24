@@ -47,7 +47,6 @@ CLEAN = (
 #: Ordinary functional suites. Fast, and none of them edit engine source.
 FUNCTIONAL = (
     "test-engine-core",
-    "test-decision-runtime",
     "test-design-reference",
     "test-design-execution",
     "test-design-execution-adversarial",
@@ -63,8 +62,6 @@ FUNCTIONAL = (
 #: AR-222 measured these at minutes, not seconds, which is the whole reason this runner
 #: exists rather than a bare for-loop in a shell.
 MUTATION = (
-    "test-decision-mutations",
-    "test-decision-runtime-mutations",
     "test-design-reference-mutations",
     "test-design-execution-mutations",
     "test-rendered-critique-mutations",

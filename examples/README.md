@@ -10,7 +10,6 @@ Run them from a source checkout:
 python examples/01_basic_task.py
 python examples/02_approval_boundary.py
 python examples/03_verification_ladder.py
-python examples/04_bounded_decision.py
 python examples/05_recovery_inspection.py
 ```
 
@@ -19,7 +18,6 @@ python examples/05_recovery_inspection.py
 | 01 | start a run through the public API and read its state |
 | 02 | why an approval cannot be forced, and what binds one |
 | 03 | the verification ladder and an unsatisfied claim |
-| 04 | a bounded decision with a deterministic provider |
 | 05 | recovery inspection that reports rather than repairs |
 
 The examples import `ariadne_engine` from `src/` and drive the same runtime the

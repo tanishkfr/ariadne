@@ -125,9 +125,6 @@ def check_engine_suites() -> dict:
     detail = []
     for name, script, timeout in (
         ("engine core", "test-engine-core.py", 1800),
-        ("decision runtime", "test-decision-runtime.py", 1800),
-        ("decision mutations", "test-decision-mutations.py", 1800),
-        ("runtime mutations", "test-decision-runtime-mutations.py", 1800),
         # AR-2.3A/2.3B/2.3C: universal entry, task execution, and the external
         # skill / project memory / T1 rendered-acceptance capabilities. The live
         # cases inside them record honest skips when a browser or harness is

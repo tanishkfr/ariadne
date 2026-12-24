@@ -406,46 +406,6 @@ def describe(record: Mapping) -> str:
     )
 
 
-def relevance_advice(
-    state: dict,
-    *,
-    requirement: str,
-    claim: str,
-    provenance: Mapping | str = "",
-    freshness: str = "",
-    verification_id: str = "",
-    provider=None,
-    **options,
-) -> dict:
-    """Bounded advice on whether one evidence claim supports a requirement.
-
-    Freshness and provenance are checked deterministically first and can never
-    be overridden by the advice; stale evidence is ``IRRELEVANT`` regardless of
-    what any provider would answer. When a verification record id is given, its
-    engine-computed freshness is used instead of a caller's claim.
-    """
-    record = verification(state, verification_id) if verification_id else None
-    if record is not None:
-        freshness = str(freshness_of(record).get("state", "") or freshness)
-        provenance = provenance or {
-            "method": str(record.get("method", "")),
-            "execution_id": str(record.get("execution_id", "")),
-            "revision": str(record.get("revision", "")),
-        }
-        claim = claim or str(record.get("claim", ""))
-    from .decisions import integrations
-
-    return integrations.evidence_relevance(
-        state,
-        requirement=str(requirement),
-        claim=str(claim),
-        provenance=provenance,
-        freshness=str(freshness or "UNKNOWN"),
-        provider=provider,
-        **options,
-    )
-
-
 __all__ = [
     "DEFAULT_LIMITATION",
     "records",
@@ -460,5 +420,4 @@ __all__ = [
     "supersede",
     "summarise",
     "describe",
-    "relevance_advice",
 ]

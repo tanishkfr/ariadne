@@ -479,77 +479,6 @@ def telemetry_summary(state: dict) -> dict:
     }
 
 
-# ------------------------------------------------- bounded failure classification
-
-def classify_with_decision(
-    state: dict,
-    *,
-    source: str,
-    detail: str = "",
-    task_id: str = "",
-    provider=None,
-    projection_entries: Mapping | None = None,
-    consequence: str = "LOW",
-    execution_id: str = "",
-    cache_enabled: bool = True,
-) -> dict:
-    """Classify a failure: deterministic first, bounded judgement only when needed.
-
-    Code before judgment: the declared failure vocabulary is consulted first and
-    a mapped source is classified deterministically — no provider is consulted
-    and that fact is recorded in a compiled decision plan. Only an unmapped
-    source may be put to a bounded decision, and only inside the safe class
-    subset (authorization, revision, conflict and design failures are
-    deterministic facts that must never be model-derived).
-
-    AR-205D routes the bounded step through the Decision Compiler, a declared
-    projection contract and the batch planner (with safe cache reuse). The
-    decision can propose a class; it cannot authorize anything. When the
-    provider is unavailable, fails, returns an answer outside the set, or the
-    policy refuses the confidence, the class stays ``UNKNOWN`` and the caller is
-    told to escalate. The decision record is returned either way, so the
-    attempt is evidence rather than a silent fallback.
-    """
-    deterministic = classify(source, detail)
-    from . import decisions
-
-    outcome = decisions.integrations.classify_failure(
-        state,
-        source=source,
-        detail=detail,
-        deterministic_class=deterministic,
-        task_id=str(task_id),
-        provider=provider,
-        projection_entries=projection_entries,
-        consequence=str(consequence),
-        execution_id=str(execution_id),
-        cache_enabled=bool(cache_enabled),
-    )
-    if str(outcome.get("source", "")) == "deterministic":
-        derived = str(outcome.get("class", "UNKNOWN"))
-        return {
-            "class": derived,
-            "source": "deterministic",
-            "decision_id": "",
-            "reason": str(outcome.get("reason", "")),
-            "escalation_required": bool(FAILURE_FLAGS[derived]["escalation_required"]),
-            "decision": {},
-            "plan_id": str(outcome.get("plan_id", "")),
-        }
-    class_name = str(outcome.get("class", "UNKNOWN"))
-    escalation_required = bool(class_name == "UNKNOWN") or bool(outcome.get("escalation_required"))
-    return {
-        "class": class_name,
-        "source": str(outcome.get("source", "fallback-unknown")),
-        "decision_id": str(outcome.get("decision_id", "")),
-        "reason": str(outcome.get("reason", "")),
-        "escalation_required": escalation_required,
-        "decision": outcome.get("decision") or {},
-        "plan_id": str(outcome.get("plan_id", "")),
-        "escalation": outcome.get("escalation") or {},
-    }
-
-
 def complete(state: dict, execution_id: str, *, result: Mapping | None = None, evidence: tuple[str, ...] = ()) -> dict:
     record = _require(state, execution_id)
     if str(record.get("state")) in TERMINAL_EXECUTION_STATES:
@@ -929,7 +858,6 @@ __all__ = [
     "fail",
     "abandon",
     "classify",
-    "classify_with_decision",
     "design_kind",
     "record_failure",
     "record_usage",

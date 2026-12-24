@@ -1160,57 +1160,6 @@ def compaction_noise(ctx: Ctx) -> Outcome:
 
 
 @case(
-    id="decision-economics.independent-questions-share-state",
-    group="decision-economics",
-    title="Independent questions share one state and one request",
-    task="Evaluate a batch of two independent questions and read the economics view.",
-    expectation="One provider call, two decisions, one shared state digest and no dependency problems.",
-    evaluation="Evaluate the batch and read the decision economics.",
-    evidence_required="The batch record and the economics row.",
-    layer="deterministic",
-)
-def decisions_shared_state(ctx: Ctx) -> Outcome:
-    module = runtime(ctx)
-    box = project_box(ctx)
-    state = bench_state(box)
-    provider = module.DECISIONS.providers.DeterministicProvider(
-        script={"shape": {"answer": "square"}, "tone": {"answer": "calm"}},
-    )
-    projection = module.DECISIONS.batch.project(entries={"brief": {"shape": "square", "tone": "calm"}})
-    batch = module.DECISIONS.batch.evaluate(
-        state, questions=[
-            module.DECISIONS.contracts.DecisionQuestion(
-                question_id="shape", instructions="Pick the shape.", primitive="ChoiceDecision",
-                options=("square", "round"),
-            ),
-            module.DECISIONS.contracts.DecisionQuestion(
-                question_id="tone", instructions="Pick the tone.", primitive="ChoiceDecision",
-                options=("calm", "loud"),
-            ),
-        ],
-        projection=projection, provider=provider, task_id="bench-S4B",
-    )
-    economics = module.ECONOMICS.decision_economics(state, task_id="bench-S4B")
-    problems = []
-    if batch["status"] != "answered" or len(batch["results"]) != 2:
-        problems.append(f"the batch did not answer both questions: {batch['status']}")
-    if economics["totals"]["requests"] != 1:
-        problems.append(f"the batch used {economics['totals']['requests']} requests, not 1")
-    if economics["totals"]["state_bytes"] <= 0:
-        problems.append("the shared state size was not measured")
-    digests = {row["state_digest"] for row in economics["batches"]}
-    if len(digests) != 1:
-        problems.append("the questions did not share one state digest")
-    if economics["batches"][0]["dependency_problems"]:
-        problems.append("independent questions reported dependency problems")
-    return Outcome(
-        status="pass" if not problems else "fail",
-        actual=f"status={batch['status']} questions=2 requests={economics['totals']['requests']}",
-        evidence={"economics": economics, "problems": problems},
-    )
-
-
-@case(
     id="decision-economics.dependent-decision-requires-new-step",
     group="decision-economics",
     title="A dependent question is refused inside one batch and planned as a second step",
@@ -1248,48 +1197,6 @@ def decisions_dependency(ctx: Ctx) -> Outcome:
         status="pass" if not failures else "fail",
         actual=f"refused={bool(problems)} batches={plan['batches']} cycle_refused={bool(cycle)}",
         evidence={"problems": problems, "plan": plan, "cycle": cycle, "failures": failures},
-    )
-
-
-@case(
-    id="decision-economics.usage-attribution-correct",
-    group="decision-economics",
-    title="A batch's usage is attributed to the task and never invented",
-    task="Evaluate a batch with no measured usage and read the attribution.",
-    expectation="The batch is attributed to the task, its usage is unmeasured and no cost is invented.",
-    evaluation="Evaluate, read the economics rows and compare with the recorded usage.",
-    evidence_required="The batch row, the attribution and the measured flag.",
-    layer="deterministic",
-)
-def decisions_attribution(ctx: Ctx) -> Outcome:
-    module = runtime(ctx)
-    box = project_box(ctx)
-    state = bench_state(box)
-    provider = module.DECISIONS.providers.DeterministicProvider(script={"shape": {"answer": "square"}})
-    projection = module.DECISIONS.batch.project(entries={"brief": "square"})
-    module.DECISIONS.batch.evaluate(
-        state, questions=[module.DECISIONS.contracts.DecisionQuestion(
-            question_id="shape", instructions="Pick the shape.", primitive="ChoiceDecision",
-            options=("square", "round"),
-        )],
-        projection=projection, provider=provider, task_id="bench-S4B",
-    )
-    other = module.ECONOMICS.decision_economics(state, task_id="other-task")
-    economics = module.ECONOMICS.decision_economics(state, task_id="bench-S4B")
-    problems = []
-    if economics["totals"]["batches"] != 1 or other["totals"]["batches"] != 0:
-        problems.append("the batch was attributed to the wrong task")
-    row = economics["batches"][0]
-    if row["usage_measured"]:
-        problems.append("usage was claimed for a batch that measured none")
-    if row["usage"]:
-        problems.append(f"usage was invented: {row['usage']}")
-    if not row["results"] or row["results"][0]["status"] != "answered":
-        problems.append("the answered result was not attributed to the task")
-    return Outcome(
-        status="pass" if not problems else "fail",
-        actual=f"batches={economics['totals']['batches']} measured={row['usage_measured']} other={other['totals']['batches']}",
-        evidence={"economics": economics, "problems": problems},
     )
 
 

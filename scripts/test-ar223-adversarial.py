@@ -436,25 +436,6 @@ def a_contract_cannot_be_silently_rewritten():
     ), "the superseded contract is still the active one"
 
 
-# ------------------------------------------------------------------ the promotion
-
-
-@case
-def a_slice_cannot_open_with_a_scope_it_did_not_validate():
-    from ariadne_engine.decisions.runtime import promotion as runtime_promotion
-
-    raises(
-        lambda: runtime_promotion.open_slice(
-            base_state(),
-            decision_definition="route-family",
-            question_version="1",
-            model_revision="ar-206-reference-1",
-            scope={"risk": "LOW"},
-        ),
-        "invalid adoption slice",
-    )
-
-
 @case
 def no_mutation_was_left_active_by_this_suite():
     state = mutation_ledger.mutation_state(ROOT)

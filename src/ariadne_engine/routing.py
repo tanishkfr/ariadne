@@ -1196,34 +1196,6 @@ def describe(decision: Mapping) -> str:
     )
 
 
-def family_advice(
-    state: dict,
-    *,
-    characterisation: Mapping | None = None,
-    task_kind: str = "",
-    provider=None,
-    **options,
-) -> dict:
-    """The route family for a task, when its structure does not already resolve it.
-
-    The advice is an input to routing, not a routing decision: the worker-role
-    policy in :func:`route` remains deterministic and always wins, and a
-    protected operation routes through human policy rather than a model.
-    """
-    derived = str(task_kind or "")
-    if not derived and isinstance(characterisation, Mapping):
-        value = characterisation.get("task_type")
-        derived = str(value.get("value", "") if isinstance(value, Mapping) else value or "")
-    from .decisions import integrations
-
-    return integrations.route_family(
-        state,
-        task_kind=derived,
-        provider=provider,
-        **options,
-    )
-
-
 __all__ = [
     "REASONING_STAGE_CAPABILITY",
     "WORKER_ROLE_CAPABILITIES",
@@ -1247,5 +1219,4 @@ __all__ = [
     "evidence_advice",
     "describe",
     "routing_problems",
-    "family_advice",
 ]

@@ -1,0 +1,280 @@
+{
+  "acceptance_claims": [],
+  "acceptance_contracts": [],
+  "acceptance_evidence": [],
+  "acceptance_requirements": [],
+  "adopt_existing": false,
+  "approvals": [],
+  "artifacts": [],
+  "capability_records": [],
+  "characterisations": [],
+  "compaction_records": [],
+  "component_candidates": [],
+  "context_decisions": [],
+  "continuations": [],
+  "created_at": "2026-12-24T19:28:17+05:30",
+  "creative_evidence_required": true,
+  "decision_batches": [
+    {
+      "authorization_effect": "none",
+      "batch_digest": "354ca7b19c854ec43dad476d8a0ca7979b34eedcce4f9fb05b787892ca10ef91",
+      "batch_id": "dcb_20261224T135824Z_45d2c640",
+      "contract_version": "ar-203-decision-contract-1",
+      "execution_id": "",
+      "model": "scripted-answers",
+      "model_version": "1",
+      "policy_version": "ar-203-decision-policy-1",
+      "projection": {
+        "command": {
+          "timed_out": true
+        }
+      },
+      "projection_chars": 32,
+      "provider": "deterministic-fixture",
+      "provider_available": true,
+      "provider_reason": "",
+      "provider_request_id": "req_fixture_00000000",
+      "questions": [
+        {
+          "allowed": [
+            "TIMEOUT",
+            "UNKNOWN"
+          ],
+          "consequence": "LOW",
+          "definition_version": "1",
+          "evidence_digest": "",
+          "instructions": "Classify this failure into exactly one declared class.",
+          "max_selections": 1,
+          "options": [
+            "TIMEOUT",
+            "UNKNOWN"
+          ],
+          "primitive": "ChoiceDecision",
+          "projection_contract": "",
+          "question_id": "failure-class",
+          "scale": []
+        }
+      ],
+      "recorded_at": "2026-12-24T13:58:24+00:00",
+      "results": [
+        {
+          "answer": "TIMEOUT",
+          "answer_valid": true,
+          "confidence": 0.8,
+          "confidence_kind": "DERIVED_CONFIDENCE",
+          "decision_id": "dec_20261224T135824Z_82cd904c",
+          "question_id": "failure-class",
+          "status": "answered"
+        }
+      ],
+      "run_id": "fixture",
+      "schema_version": 1,
+      "stage": "",
+      "state_digest": "98ae215ef86630e12a6243b208eac8f315c51216ccdc73038c7559413776534a",
+      "status": "answered",
+      "task_id": "fixture-task",
+      "usage": {}
+    }
+  ],
+  "decision_cache": [],
+  "decision_consensus": [],
+  "decision_graphs": [],
+  "decision_outcomes": [],
+  "decision_plans": [],
+  "decisions": [
+    {
+      "acted_on": false,
+      "answer": "TIMEOUT",
+      "answer_valid": true,
+      "answers": [
+        "TIMEOUT"
+      ],
+      "authorization_effect": "none",
+      "batch_id": "dcb_20261224T135824Z_45d2c640",
+      "confidence": 0.8,
+      "confidence_kind": "DERIVED_CONFIDENCE",
+      "consequence": "LOW",
+      "contract_version": "ar-203-decision-contract-1",
+      "decision_id": "dec_20261224T135824Z_82cd904c",
+      "definition_version": "1",
+      "distribution": {},
+      "effective_policy": {
+        "calibration_profile_by_question": {},
+        "caller_tightened": [],
+        "min_confidence_by_question": {},
+        "reasons": {
+          "failure-class": [
+            "no calibration profile is recorded for this decision family"
+          ]
+        }
+      },
+      "execution_id": "",
+      "instructions": "Classify this failure into exactly one declared class.",
+      "model": "scripted-answers",
+      "model_version": "1",
+      "options": [
+        "TIMEOUT",
+        "UNKNOWN"
+      ],
+      "policy_verdict": {
+        "accepted": true,
+        "authorization_effect": "none",
+        "fallback": "",
+        "low_confidence": false,
+        "reason": "low consequence: the recorded confidence is sufficient",
+        "required_evidence": ""
+      },
+      "policy_version": "ar-203-decision-policy-1",
+      "primitive": "ChoiceDecision",
+      "problems": [],
+      "provider": "deterministic-fixture",
+      "provider_request_id": "req_fixture_00000000",
+      "question_id": "failure-class",
+      "raw": "TIMEOUT",
+      "recorded_at": "2026-12-24T13:58:24+00:00",
+      "resulting_action": "",
+      "run_id": "fixture",
+      "scale": [],
+      "schema_version": 1,
+      "stage": "",
+      "state_digest": "98ae215ef86630e12a6243b208eac8f315c51216ccdc73038c7559413776534a",
+      "status": "answered",
+      "task_id": "fixture-task",
+      "usage": {}
+    }
+  ],
+  "design_characterisations": [],
+  "design_component_inventories": [],
+  "design_directions": [],
+  "design_implementation_changes": [],
+  "design_implementation_plans": [],
+  "design_implementation_runs": [],
+  "design_plans": [],
+  "design_reference_sets": [],
+  "design_references": [],
+  "design_refinements": [],
+  "design_requirements": [],
+  "design_reviews": [],
+  "engine": {
+    "acceptance_contract": "ariadne-acceptance-1",
+    "acceptance_contract_version": "ar-223-acceptance-contract-1",
+    "acceptance_schema": 1,
+    "adaptive_contract": "ariadne-adaptive-1",
+    "adaptive_schema": 1,
+    "capability_contract": "ariadne-capability-1",
+    "capability_schema": 1,
+    "contract": "ariadne-engine-1",
+    "decision_contract": "ariadne-decision-1",
+    "decision_intelligence_contract": "ariadne-decision-intelligence-1",
+    "decision_intelligence_schema": 1,
+    "decision_schema": 1,
+    "design_contract": "ariadne-design-1",
+    "design_schema": 1,
+    "readable_run_schemas": [
+      1
+    ],
+    "record_schema": 2,
+    "run_schema": 1,
+    "verification_contract": "ariadne-verification-1",
+    "verification_schema": 1,
+    "written_at": "2026-12-24T13:58:24+00:00"
+  },
+  "evidence_state": "verified-transport; provider stage not yet observed",
+  "executions": [],
+  "failures": [],
+  "generation_justifications": [],
+  "human_interventions": [],
+  "last_transition": {
+    "actor": "human",
+    "evidence": [
+      "fixture-S1",
+      "fixture-S1"
+    ],
+    "from": "start",
+    "kind": "stage",
+    "operation": "start",
+    "reason": "A new run starts at the prepared brief boundary.",
+    "recorded_at": "2026-12-24T13:58:17+00:00",
+    "schema_version": 2,
+    "to": "S1"
+  },
+  "measurements": [],
+  "memory_entries": [],
+  "memory_proposals": [],
+  "migration_history": [],
+  "model_observations": [],
+  "model_promotions": [],
+  "next": "Complete the project brief from the prepared context.",
+  "notes": [],
+  "packets": [
+    {
+      "id": "fixture-S1",
+      "path": "fixture-S1",
+      "reasoner_output_baseline": {
+        "exists": false,
+        "path": "PROJECT.md",
+        "sha256": null
+      },
+      "stage": "S1"
+    }
+  ],
+  "project": "proj",
+  "proof_receipts": [],
+  "provider_preflight": null,
+  "reasoner": {
+    "availability": "embedded",
+    "classification": "verified",
+    "executable": "not required",
+    "execution": "available in the current orchestrator",
+    "id": "codex",
+    "reason": "V1.5 default.",
+    "recorded_at": "2026-12-24T19:28:17+05:30",
+    "status": "selected",
+    "version": "Ariadne orchestrator"
+  },
+  "reasoner_history": [
+    {
+      "availability": "embedded",
+      "classification": "verified",
+      "executable": "not required",
+      "execution": "available in the current orchestrator",
+      "id": "codex",
+      "reason": "V1.5 default.",
+      "recorded_at": "2026-12-24T19:28:17+05:30",
+      "status": "selected",
+      "version": "Ariadne orchestrator"
+    }
+  ],
+  "recoveries": [],
+  "refinement_plans": [],
+  "rendered_critiques": [],
+  "rendered_evidence": [],
+  "rendered_evidence_sets": [],
+  "request": "A small throwaway project used only to record a decision fixture.",
+  "routing_decisions": [],
+  "run_id": "fixture",
+  "run_root": "run",
+  "schema_version": 1,
+  "skill_proposals": [],
+  "status": "active",
+  "transitions": [
+    {
+      "actor": "human",
+      "evidence": [
+        "fixture-S1",
+        "fixture-S1"
+      ],
+      "from": "start",
+      "kind": "stage",
+      "operation": "start",
+      "reason": "A new run starts at the prepared brief boundary.",
+      "recorded_at": "2026-12-24T13:58:17+00:00",
+      "schema_version": 2,
+      "to": "S1"
+    }
+  ],
+  "updated_at": "2026-12-24T19:28:24+05:30",
+  "verification_decisions": [],
+  "verification_passes": [],
+  "verifications": []
+}

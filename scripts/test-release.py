@@ -262,18 +262,6 @@ def self_test() -> int:
             "--synthetic-validation",
         )
         case("a fresh project starts through the runtime", started.returncode == 0)
-        decision_trace = run_runtime("decision-trace", "--project", str(project), "--task-id", "release-S1")
-        case(
-            "the decision-trace surface is read-only and invents no evidence",
-            decision_trace.returncode == 0 and "Decision trace" in decision_trace.stdout,
-        )
-        provider_catalog = run_runtime("decide", "--project", str(project), "--providers")
-        case(
-            "the decision provider catalog reports declared contracts only",
-            provider_catalog.returncode == 0
-            and "escalation ladder" in provider_catalog.stdout
-            and "no paid call" in provider_catalog.stdout,
-        )
         adapter = integration.ConsumerAdapter(
             client, consumer="release-suite/1", required_capabilities=["lifecycle", "approval", "events"],
         )
@@ -435,23 +423,6 @@ def self_test() -> int:
         )),
     )
     case(
-        "the runtime ships the AR-205D decision-intelligence modules",
-        all(name in sources for name in (
-            "src/ariadne_engine/decisions/compiler.py",
-            "src/ariadne_engine/decisions/graph.py",
-            "src/ariadne_engine/decisions/planner.py",
-            "src/ariadne_engine/decisions/projections.py",
-            "src/ariadne_engine/decisions/cache.py",
-            "src/ariadne_engine/decisions/escalation.py",
-            "src/ariadne_engine/decisions/consensus.py",
-            "src/ariadne_engine/decisions/generation.py",
-            "src/ariadne_engine/decisions/calibration.py",
-            "src/ariadne_engine/decisions/trace.py",
-            "src/ariadne_engine/decisions/integrations.py",
-            "src/ariadne_engine/decisions/economics.py",
-        )),
-    )
-    case(
         "the runtime excludes maintainer-only trees",
         not any(name.startswith(("validation/", "operations/", "tests/")) for name in sources),
     )
@@ -486,22 +457,6 @@ def self_test() -> int:
         descriptor_path.write_text(original_descriptor, encoding="utf-8")
         case("the restored descriptor passes verification again", release.artifact_problems(sandbox / "dist") == [])
 
-    # ------------------------------------------------- AR-205D decision intelligence
-    from ariadne_engine import decisions
-
-    new_operations = (
-        "compile_decisions", "compile_decision_graph", "decision_advice", "decision_trace",
-        "decision_intelligence_report", "justify_generation", "record_decision_outcome",
-        "invalidate_decision_cache",
-    )
-    case(
-        "every AR-205D decision-intelligence operation is exported",
-        all(hasattr(api, name) for name in new_operations),
-    )
-    case(
-        "every AR-205D operation carries exactly one stability class",
-        all(public.PUBLIC_SURFACE.get(name) == "PROVISIONAL" for name in new_operations),
-    )
     case(
         "the decision-intelligence contract and schema are declared and readable",
         contracts.DECISION_INTELLIGENCE_CONTRACT == "ariadne-decision-intelligence-1"
@@ -514,48 +469,6 @@ def self_test() -> int:
     case(
         "the classification vocabulary is exactly the declared five",
         contracts.DECISION_CLASSIFICATIONS == ("DETERMINISTIC", "BOUNDED", "GENERATIVE", "HUMAN", "UNRESOLVED"),
-    )
-    case(
-        "an unknown requirement kind classifies UNRESOLVED, never GENERATIVE",
-        decisions.compiler.classify_requirement({"kind": "no-such-kind"})["classification"] == "UNRESOLVED",
-    )
-    projection_problems = [
-        problem
-        for contract in decisions.projections.CONTRACTS.values()
-        for problem in decisions.projections.contract_problems(contract)
-    ]
-    case(
-        "every projection contract declares required fields and no contradiction",
-        projection_problems == []
-        and all(contract.required for contract in decisions.projections.CONTRACTS.values()),
-    )
-    case(
-        "a missing required projection field is INSUFFICIENT_STATE, never a guess",
-        _insufficient_state_is_refused(),
-    )
-    case(
-        "decision confidence still cannot authorize a protected action",
-        not decisions.policy.may_act(
-            {"status": "answered", "answer_valid": True, "confidence": 0.99,
-             "confidence_kind": "CALIBRATED_PROBABILITY"},
-            consequence="PROTECTED",
-        )["accepted"],
-    )
-    case(
-        "a decision cache key refuses a moving model alias",
-        _cache_alias_is_refused(),
-    )
-    case(
-        "the generation gate only accepts declared reasons",
-        _undeclared_generation_reason_is_refused(),
-    )
-    case(
-        "the Jev-shaped adapter boundary records live use as NOT_EXECUTED",
-        decisions.providers.describe(decisions.providers.JevShapedAdapter())["live_use"] == "NOT_EXECUTED",
-    )
-    case(
-        "the integration surface names four real engine paths",
-        len(decisions.integrations.describe()["integrations"]) == 4,
     )
 
     # ----------------------------------------------------- experimental defaults
@@ -630,44 +543,6 @@ def _collections_are_bounded() -> bool:
             return False
     try:
         contracts.require_collection_capacity({"not-declared": []}, "not-declared")
-    except contracts.ContractError:
-        return True
-    return False
-
-
-def _insufficient_state_is_refused() -> bool:
-    from ariadne_engine import decisions
-
-    try:
-        decisions.projections.build("review-escalation", entries={"stakes": "LOW"})
-    except decisions.projections.InsufficientState as exc:
-        return "INSUFFICIENT_STATE" in str(exc)
-    except Exception:
-        return False
-    return False
-
-
-def _cache_alias_is_refused() -> bool:
-    from ariadne_engine import decisions
-
-    question = decisions.contracts.DecisionQuestion(
-        question_id="q", instructions="Choose.", options=("a", "b"),
-    )
-    try:
-        decisions.cache.key_for(
-            question, projection_digest="ab" * 32, provider="p",
-            model_version="jev-latest", policy_version="v",
-        )
-    except contracts.ContractError:
-        return True
-    return False
-
-
-def _undeclared_generation_reason_is_refused() -> bool:
-    from ariadne_engine import decisions
-
-    try:
-        decisions.generation.justify({"run_id": "x"}, reason="because-it-is-fun")
     except contracts.ContractError:
         return True
     return False

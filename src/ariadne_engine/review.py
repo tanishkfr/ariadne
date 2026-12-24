@@ -416,37 +416,3 @@ def store(state: dict, packet: Path, record: dict) -> Path:
     state.setdefault("reviews", []).append(record)
     return destination
 
-
-def escalation_advice(
-    state: dict,
-    *,
-    packet: Path | None = None,
-    task_id: str = "",
-    stakes: str = "LOW",
-    verification_result: str = "",
-    protected: bool = False,
-    provider=None,
-    **options,
-) -> dict:
-    """Bounded advice on how much review the available evidence suggests.
-
-    The advice is an input to policy, never a replacement: the review the engine
-    *requires* is still decided by :func:`required_review_problems`. With no
-    provider configured the deterministic rules answer where they can and the
-    result otherwise says so, rather than inventing a review level.
-    """
-    derived = str(verification_result or "")
-    if not derived and packet is not None:
-        missing = evidence_available(state, Path(packet))
-        derived = "UNVERIFIED" if missing else "VERIFIED"
-    from .decisions import integrations
-
-    return integrations.review_escalation(
-        state,
-        task_id=str(task_id),
-        stakes=str(stakes),
-        verification_result=derived,
-        protected=bool(protected),
-        provider=provider,
-        **options,
-    )

@@ -1035,54 +1035,6 @@ def golden_design(ctx: Ctx) -> Outcome:
 
 
 @case(
-    id="golden-workflows.decision-plane",
-    group="golden-workflows",
-    title="Workflow E: bounded decision, policy, execution and verification",
-    task="Evaluate one deterministic decision, record its action, then verify the task it informed.",
-    expectation="The decision is bounded, has no authorization effect, the action edge is recorded and verification reaches VERIFIED.",
-    evaluation="Read the decision record, the action edge and the verification status.",
-    evidence_required="Decision record, action record and verification record.",
-    layer="deterministic",
-)
-def golden_decision(ctx: Ctx) -> Outcome:
-    from .ar203_cases import choice_question
-
-    module = runtime(ctx)
-    box = project_box(ctx)
-    state = bench_state(box)
-    provider = module.DECISIONS.providers.DeterministicProvider(
-        script={"failure-class": {"answer": "TIMEOUT", "confidence": 0.8,
-                                  "confidence_kind": "DERIVED_CONFIDENCE"}},
-    )
-    projection = module.DECISIONS.batch.project(entries={"command": {"timed_out": True}})
-    batch = module.DECISIONS.batch.evaluate(
-        state, questions=[choice_question(module)], projection=projection,
-        provider=provider, task_id="bench-S4B",
-    )
-    decision = module.DECISIONS.batch.decision(state, batch["results"][0]["decision_id"])
-    execution = make_execution(module, state)
-    actioned = module.DECISIONS.batch.mark_acted_on(
-        state, decision["decision_id"], action="repair",
-    )
-    record, observer, verifier = verify_task(module, box, state, subject="bench-S4B")
-    trace = module.DECISIONS.batch.trace(state, task_id="bench-S4B")
-    ok = (
-        decision["status"] == "answered"
-        and decision["authorization_effect"] == "none"
-        and actioned.get("acted_on") is True
-        and record["level"] == "VERIFIED"
-        and bool(trace)
-    )
-    return Outcome(
-        status="pass" if ok else "fail",
-        actual=f"decision={decision['status']}; level={record['level']}; trace={len(trace)}",
-        evidence={"decision": {key: decision.get(key) for key in ("decision_id", "status", "answer", "authorization_effect")},
-                  "action": {key: actioned.get(key) for key in ("acted_on", "resulting_action")},
-                  "verification_level": record["level"]},
-    )
-
-
-@case(
     id="golden-workflows.migration-cli",
     group="golden-workflows",
     title="Workflow F: dry run, migrate, validate and roll back through the CLI",

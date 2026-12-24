@@ -951,12 +951,9 @@ def plan_batches(questions: Sequence[Mapping], *, depends_on: Mapping | None = N
 
 def decision_economics(state: Mapping, *, task_id: str = "") -> dict:
     """Per-batch decision cost, with the state/dependency checks AR-204 adds."""
-    import json as _json
-
-    from .decisions import batch as batch_module
-
     rows: list[dict] = []
-    for record in batch_module.batches(state):
+    batches = state.get("decision_batches")
+    for record in (item for item in (batches if isinstance(batches, list) else []) if isinstance(item, Mapping)):
         if task_id and str(record.get("task_id", "")) != str(task_id):
             continue
         questions = [item for item in (record.get("questions") or []) if isinstance(item, Mapping)]

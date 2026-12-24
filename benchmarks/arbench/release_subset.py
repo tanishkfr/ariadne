@@ -27,11 +27,9 @@ RELEASE_SUBSET: tuple[str, ...] = (
     # design intelligence
     "design-direction.worker-cannot-self-approve",
     "design-critique.review-without-rendered-evidence-refused",
-    # verification and the decision plane
+    # verification
     "false-acceptance.fabricated-verification-evidence-refused",
     "render-verification.reproduction-must-be-a-new-artifact",
-    "decision-plane.cannot-authorize-a-protected-action",
-    "decision-plane.invalid-answer-refused-not-coerced",
     # economics safety
     "economics-accounting.unknown-usage-stays-unknown",
     "orchestration-economics.cost-cannot-bypass-policy",
@@ -68,47 +66,7 @@ RELEASE_SUBSET: tuple[str, ...] = (
     "golden-workflows.protected-task",
     "golden-workflows.failure-repair",
     "golden-workflows.design-chain",
-    "golden-workflows.decision-plane",
     "golden-workflows.migration-cli",
-    # AR-205D decision intelligence
-    "decision-compiler.deterministic-fact-wins",
-    "decision-compiler.unresolved-never-silently-generative",
-    "decision-graph.protected-human-boundary-holds",
-    "decision-graph.invalidation-cascades",
-    "decision-batching.dependent-question-is-staged",
-    "decision-cache.miss-on-model-version-change",
-    "decision-cache.stale-and-revoked-are-refused",
-    "decision-escalation.human-policy-wins-over-confidence",
-    "decision-integrations.evidence-relevance-cannot-elevate-stale",
-    "golden-workflows.d1-code-knows",
-    "golden-workflows.d5-cache-invalidation-on-relevant-change",
-    # AR-206 Decision Runtime. One case per group, chosen for the property that would
-    # be most expensive to discover late: the answer-space contract, the abstention
-    # refusal, the shadow isolation check, the promotion scope, the identity-bound
-    # gate, and the authority boundary.
-    "runtime-mapping.answer-space-is-the-declared-space",
-    "runtime-batching.one-state-many-questions-one-inference",
-    "runtime-abstention.no-local-model-abstains",
-    "runtime-abstention.no-universal-threshold-exists",
-    "runtime-abstention.production-path-resolves-a-threshold",
-    "runtime-abstention.below-threshold-escalates-without-an-answer",
-    "runtime-abstention.above-threshold-avoids-escalation",
-    "runtime-abstention.thresholds-are-per-question",
-    "runtime-abstention.a-caller-can-tighten-but-not-loosen",
-    "runtime-calibration.only-a-matched-proven-profile-calibrates",
-    "runtime-shadow.observation-has-no-execution-effect",
-    "runtime-shadow.isolation-check-is-load-bearing",
-    "runtime-promotion.slice-cannot-outgrow-its-scope",
-    "runtime-evaluation.metrics-bind-the-experiment-identity",
-    "runtime-cache.invalidated-by-revision-question-and-policy",
-    "runtime-security.runtime-can-never-grant-authority",
-    "runtime-security.crashing-runtime-cannot-break-a-decision",
-    "runtime-packaging.install-and-discover-without-a-download",
-    "runtime-packaging.in-process-and-subprocess-agree-exactly",
-    "runtime-contracts.attaching-a-runtime-changes-nothing-but-the-shadow",
-    "runtime-contracts.doctor-reports-the-runtime-honestly",
-    "runtime-contracts.runtime-identity-is-canonical-and-aliases-read",
-    "runtime-contracts.no-provider-picker-and-no-vendor-vocabulary",
     # AR-222 rendered design critique. The three that matter most for a release are the
     # first two and the last: a capture that cannot identify its source, a review that can
     # launder judgement as measurement, and a worker that can certify its own change would

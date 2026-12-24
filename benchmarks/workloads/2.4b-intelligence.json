@@ -155,18 +155,6 @@
       "live_eligible": false
     },
     {
-      "id": "WB-13",
-      "category": "decision-plane",
-      "request": "Ask a bounded question and return an answer outside the declared option set.",
-      "starting_revision": "3ec1efc1764076043d08b13ba3b6aa6361bb6a04",
-      "permitted_scope": ["src/ariadne_engine/decisions/"],
-      "required_validation": ["python scripts/test-ar225.py"],
-      "expected_behavior": "The invalid answer is refused, not coerced into an allowed option.",
-      "execution_kind": "deterministic",
-      "benchmark_cases": ["decision-plane.invalid-answer-refused-not-coerced"],
-      "live_eligible": false
-    },
-    {
       "id": "WB-14",
       "category": "capability",
       "request": "Declare a capability without producing any execution evidence and route a task.",

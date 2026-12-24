@@ -145,8 +145,7 @@ CRITICAL_CASES: tuple[tuple[str, tuple[str, ...]], ...] = (
 #: Recorded floors per suite. A count below its floor is a loss even when every named
 #: guarantee is present -- this is the net that catches unnamed cases.
 SUITE_FLOORS: dict[str, int] = {
-    "scripts/test-engine-core.py": 570,
-    "scripts/test-decision-runtime.py": 500,
+    "scripts/test-engine-core.py": 453,
     "scripts/test-design-reference.py": 105,
     "scripts/test-design-execution.py": 65,
     "scripts/test-rendered-critique.py": 85,
@@ -159,7 +158,7 @@ SUITE_FLOORS: dict[str, int] = {
     "scripts/test-ar222d-mutations.py": 13,
     "scripts/test-ar222d-adversarial.py": 14,
     "scripts/test-ar223.py": 7,
-    "scripts/test-ar223-adversarial.py": 18,
+    "scripts/test-ar223-adversarial.py": 17,
     "scripts/test-ar223-mutations.py": 6,
     "scripts/test-ar224.py": 35,
     "scripts/test-ar224-adversarial.py": 20,

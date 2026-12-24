@@ -1,12 +1,12 @@
 # Ariadne deterministic benchmark
 
-353 registered cases across 51 groups (AR-200 through 2.4B). Offline, no model
-calls, no network, no paid evaluation. On the 2.4B candidate the exhaustive run
-reports **346 pass, 0 fail, 0 error, 5 observed and 2 skip**. The eight new
+269 registered cases across 50 groups (AR-200 through 2.4B). Offline, no model
+calls, no network, no paid evaluation. The eight new
 `intelligence.*` cases are the 2.4B measurement, routing-evidence, context,
-continuation, skill-proposal and API/MCP-parity checks. The 2.4A-R baseline at
-`3ec1efc` reports 338 pass on the same machine with the older case set; the
-release subset is 97/97 (baseline: 90/90).
+continuation, skill-proposal and API/MCP-parity checks. On the 2.4B candidate
+the exhaustive run reported 346 pass, 0 fail, 0 error, 5 observed and 2 skip,
+and the release subset 97/97 (baseline: 90/90); the bounded-decision cases were
+later removed together with their engine package.
 
 The 2.4A reliability cases include `lifecycle.s4b-review-correction` (a failed
 S5 review, a linked corrective S4B packet, a fresh engine validation, a second
@@ -30,7 +30,7 @@ python scripts/evaluate-intelligence.py --baseline-worktree <clean-2.4A-R-worktr
 The exhaustive suite is the authority. `--release` selects `arbench/release_subset.py`:
 a curated subset that still covers every critical invariant area (repository and
 distribution suites, lifecycle, authorization, migration, routing, recovery,
-design intelligence, verification, decision plane, economics safety and the
+design intelligence, verification, economics safety and the
 golden workflows) and is fast enough to run as a release gate.
 
 ## Layout
@@ -43,11 +43,11 @@ golden workflows) and is fast enough to run as a release gate.
 | `arbench/cases.py` | The registered cases, their expectations and their evidence requirements. |
 | `arbench/adaptive_cases.py` | The AR-202 adaptive-execution cases (context, routing, execution identity, recovery, continuation evidence). |
 | `arbench/design_cases.py` | The AR-202D design-intelligence cases (characterisation, reference provenance, direction, rendered evidence, critique, refinement). |
-| `arbench/ar203_cases.py` | The AR-203 verification-hardening and decision-plane cases (execution provenance, capability registry, review independence, render/reference verification, decision plane, false acceptance). |
-| `arbench/ar204_cases.py` | The AR-204 harness-economics cases (accounting, request rendering, tool schemas, externalized output, context economics, compaction, orchestration economics). |
-| `arbench/ar205_cases.py` | The AR-205 release-engineering cases (release metadata, distribution integrity, migration, the consumer contract, the six golden workflows). |
+| `arbench/ar203_cases.py` | The AR-203 verification-hardening cases (execution provenance, capability registry, review independence, render/reference verification, false acceptance). |
+| `arbench/ar204_cases.py` | The AR-204 harness-economics cases (accounting, request rendering, tool schemas, externalized output, context economics, compaction, decision economics, orchestration economics). |
+| `arbench/ar205_cases.py` | The AR-205 release-engineering cases (release metadata, distribution integrity, migration, the consumer contract, the five golden workflows). |
 | `arbench/ar24b_cases.py` | The 2.4B intelligence/efficiency cases (measurement provenance, model-evidence qualification, stale refusals, adaptive context bytes, continuation freshness, skill proposals, API/MCP parity). |
-| `workloads/2.4b-intelligence.json` | The 28 bounded evaluation workloads (27 deterministic, 1 live) with request, revision, scope, validation and expected behaviour. |
+| `workloads/2.4b-intelligence.json` | The 27 bounded evaluation workloads (26 deterministic, 1 live) with request, revision, scope, validation and expected behaviour. |
 | `arbench/release_subset.py` | The curated release-gate case list. |
 | `manifest.json` | Generated, machine-readable case manifest (id, task, inputs, expected outcome, evaluation method, environment/provider requirements, cost, executable, layer). |
 | `results/*.json` | One document per run; `LATEST.json` mirrors the most recent. |
@@ -84,4 +84,4 @@ Then run `--write-manifest` so `manifest.json` stays generated from the registry
 
 ## Interpreting results
 
-See `docs/v2/AR-200/06-BENCHMARKS.md` §5. In short: a `fail` is a finding about the runtime with a reproduction inside the result document; `observed` is not a quality signal; this benchmark proves deterministic mechanics, not output quality, cost or success rate.
+In short: a `fail` is a finding about the runtime with a reproduction inside the result document; `observed` is not a quality signal; this benchmark proves deterministic mechanics, not output quality, cost or success rate.

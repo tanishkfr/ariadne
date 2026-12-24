@@ -24,16 +24,8 @@ Layers:
                          request rendering, tool schemas, output externalization,
                          context economics, compaction, decision economics,
                          orchestration economics)
-    ar205d_cases.py   -> the AR-205D decision-intelligence cases (compiler
-                          classification, decision graph semantics, automatic
-                          batching, projection-bound cache, escalation ladder,
-                          real integrations, structural economics, golden
-                          decision workflows)
-    ar206_cases.py    -> the AR-206 Decision Runtime cases (answer-space mapping,
-                          batching, abstention and thresholds, calibration,
-                          shadow mode, promotion and scopes, evaluation identity,
-                          cache binding, the security invariants, packaging, and
-                          the additive-migration guarantees)
+    ar205_cases.py    -> the AR-205 release-engineering cases (release metadata,
+                         distribution, migration, consumer contract, golden workflows)
 
 AR-222 adds ``ar222_cases.py``: the rendered design-critique cases (exact source
 binding, stale-capture refusal, reviewer isolation, principle-based alignment,
@@ -47,7 +39,5 @@ from . import ar203_cases  # noqa: F401  (registers the AR-203 cases)
 from . import ar204_cases  # noqa: F401  (registers the AR-204 cases)
 from . import ar204_measure_cases  # noqa: F401  (registers the AR-204 measurement cases)
 from . import ar205_cases  # noqa: F401  (registers the AR-205 release-engineering cases)
-from . import ar205d_cases  # noqa: F401  (registers the AR-205D decision-intelligence cases)
-from . import ar206_cases  # noqa: F401  (registers the AR-206 Decision Runtime cases)
 from . import ar222_cases  # noqa: F401  (registers the AR-222 rendered-critique cases)
 from . import ar24b_cases  # noqa: F401  (registers the 2.4B intelligence/efficiency cases)

@@ -62,9 +62,6 @@ STABLE_V2 = (
     "verify_claim",
     "verification_status",
     "inspect_execution_identity",
-    "create_decision_batch",
-    "record_decision",
-    "inspect_decision",
     "task_economics",
     "economics_report",
     "efficiency_report",
@@ -125,35 +122,12 @@ PROVISIONAL = (
     "execution_provenance",
     "record_provider_observation",
     "record_execution_usage",
-    "classify_failure_with_decision",
     "record_verification",
     "verification_report",
     "declare_capability",
     "observe_capability",
     "run_capability_probe",
     "capability_report",
-    "evaluate_decisions",
-    "decision_report",
-    "compile_decisions",
-    "compile_decision_graph",
-    "decision_advice",
-    "decision_trace",
-    "decision_intelligence_report",
-    "justify_generation",
-    "record_decision_outcome",
-    "invalidate_decision_cache",
-    "decision_runtime_status",
-    "decision_runtime_decide",
-    "decision_runtime_select",
-    "decision_runtime_shadow_report",
-    "decision_runtime_calibration",
-    "decision_runtime_evaluate",
-    "decision_runtime_compare",
-    "decision_runtime_promote",
-    "decision_runtime_export",
-    "decision_runtime_report",
-    "decision_runtime_health",
-    "decision_runtime_calibration_summary",
     "inspect_request",
     "inspect_tool_packs",
     "externalize_output",
@@ -381,12 +355,6 @@ class EngineClient:
 
     def inspect_execution_identity(self, **options) -> api.Result:
         return api.inspect_execution_identity(**options)
-
-    def create_decision_batch(self, **options) -> api.Result:
-        return api.create_decision_batch(**options)
-
-    def inspect_decision(self, **options) -> api.Result:
-        return api.inspect_decision(**options)
 
     def task_economics(self, **options) -> api.Result:
         return api.task_economics(**options)
