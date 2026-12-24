@@ -219,6 +219,27 @@ def self_test() -> int:
         )
         case("uninstall explains the remaining launcher", "launcher remains" in uninstall_result.stdout)
 
+        job = subprocess.run(
+            [
+                sys.executable, str(ROOT / "scripts" / "test-installed-job.py"),
+                "--wheel", str(wheels[0]),
+            ],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            env=environment_vars,
+            timeout=1800,
+        )
+        case(
+            "installed wheel runs a task, every creative stage and documented commands",
+            job.returncode == 0 and "FAILED" not in job.stdout and "PASS " in job.stdout,
+        )
+        if job.returncode != 0 or "FAILED" in job.stdout:
+            print(job.stdout[-4000:])
+            print(job.stderr[-2000:])
+
     print("ARIADNE WHEEL STRANGER SELF-TEST\n")
     for name, passed in cases:
         print(("ok    " if passed else "FAIL  ") + name)

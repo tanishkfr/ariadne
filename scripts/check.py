@@ -72,6 +72,7 @@ REQUIRED = [
     "scripts/install-ariadne-skill.py",
     "scripts/build-release.py", "scripts/test-distribution.py",
     "scripts/test-wheel-install.py",
+    "scripts/test-installed-job.py",
     ".agents/skills/ariadne/SKILL.md",
     ".agents/skills/ariadne/agents/openai.yaml",
     ".agents/skills/ariadne/references/creative-intelligence.md",

@@ -237,13 +237,16 @@ def check_wheel_install() -> dict:
     probe = run([sys.executable, "-m", "pip", "--version"])
     if probe.returncode != 0:
         return {"status": "NOT_EXECUTED", "detail": "pip is not available in this interpreter"}
-    result = run(python_script("test-wheel-install.py"), timeout=1800)
-    text = result.stdout + result.stderr
-    if result.returncode != 0:
-        return {"status": "FAIL", "detail": tail(text, 4)}
-    if "SKIP" in result.stdout or "not available" in text.lower():
-        return {"status": "NOT_EXECUTED", "detail": tail(text, 2)}
-    return {"status": "PASS", "detail": tail(text, 2)}
+    details = []
+    for script in ("test-wheel-install.py", "test-installed-job.py"):
+        result = run(python_script(script), timeout=1800)
+        text = result.stdout + result.stderr
+        if result.returncode != 0:
+            return {"status": "FAIL", "detail": f"{script}: {tail(text, 4)}"}
+        if "SKIP" in result.stdout or "not available" in text.lower():
+            return {"status": "NOT_EXECUTED", "detail": f"{script}: {tail(result.stdout, 2)}"}
+        details.append(f"{script}: {tail(result.stdout, 2)}")
+    return {"status": "PASS", "detail": "; ".join(details)}
 
 
 def check_artifacts(dist: Path) -> dict:
