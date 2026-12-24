@@ -1,0 +1,356 @@
+"""How a plain request is read: the shape of the sentence first, then its words.
+
+A request is split into clauses, and each clause is one of four things:
+
+* a **command** ("fix the total", "can you add dark mode"): it starts, after
+  any politeness, with a verb. Only a command can ask for a change.
+* a **question** ("why is the page slow"): it is answered, never acted on.
+* a **complaint** ("the button looks weird"): something is wrong with what
+  exists, so it is a defect (or a speed or looks problem).
+* anything else is ignored.
+
+The verb says what kind of work it is; the last noun of its object says what the
+work is on ("a video player" is a player, "a launch video" is a video). When
+none of that settles one kind of work, the reading says so and the caller asks.
+
+This module grants nothing. It can only narrow: a question or a "don't change
+anything" makes the reading read-only.
+"""
+
+from __future__ import annotations
+
+import re
+
+WRITE, READ, LEAVE, CONTINUE = "write", "read", "leave", "continue"
+
+
+def _words(text: str) -> frozenset[str]:
+    return frozenset(text.split())
+
+
+FIX = _words("fix repair debug solve resolve patch correct unbreak mend")
+ADD = _words("add implement include integrate support introduce enable connect wire")
+CHANGE = _words(
+    "change update rename replace set move remove delete drop swap edit tweak adjust center centre "
+    "align resize increase decrease reduce hide show put turn switch upgrade bump use improve"
+)
+TIDY = _words("refactor clean tidy simplify restructure reorganise reorganize deduplicate extract split "
+              "untangle convert migrate port")
+SPEED = _words("speed optimise optimize")
+RESTYLE = _words("redesign restyle revamp rebrand modernise modernize polish beautify refresh rework")
+MAKE = _words("make build create start design write draft record produce generate compose draw sketch film "
+              "shoot code develop prepare scaffold")
+JUDGE = _words("review audit assess critique evaluate rate roast inspect")
+PROVE = _words("verify check confirm validate prove test run")
+LOOK = _words("explain tell describe summarise summarize understand walk read look find search "
+              "investigate analyse analyze compare list teach diagnose profile figure give")
+SHIP = _words("deploy publish ship release push launch send")
+RESUME = _words("continue resume carry")
+VERBS = FIX | ADD | CHANGE | TIDY | SPEED | RESTYLE | MAKE | JUDGE | PROVE | LOOK | SHIP | RESUME
+
+POLITE = re.compile(
+    r"^(?:please|pls|plz|hey|hi|hello|ok|okay|so|also|and|but|now|then|just|kindly|quickly|"
+    r"(?:can|could|would|will) (?:you|u)(?: please| also| just)?|would you mind|"
+    r"i(?:'d| would)? (?:want|need|like) (?:you )?to|i(?:'d| would)? (?:want|need|like) you to|"
+    r"help me(?: to)?|let'?s|we (?:need|should|have) to|we should|you should|go ahead and|try to|"
+    r"why don'?t (?:you|we))\b[\s,:]*"
+)
+WANT = re.compile(r"^(?:i|we)(?:'d| would)? (?:want|need|like)\s+(?!to\b)")
+NEGATED = re.compile(r"^(?:don'?t|do not|never|no need to|without|not)\b")
+HANDS_OFF = re.compile(
+    r"\b(?:(?:don'?t|do not|without) (?:chang|touch|edit|modify|writ|fix)\w*|no (?:code )?changes|"
+    r"(?:just|only) (?:tell|explain|show|look|review|report|answer)\w*|read[- ]only)\b"
+)
+QUESTION = re.compile(
+    r"^(?:why|how|what|what's|whats|where|when|which|who|is|are|am|does|did|has|have|was|were|"
+    r"should|shall|can|could|would|will|do (?:you|i|we|they|these|those|the))\b"
+)
+# Not an order, but wondering out loud: "any idea why ...", "not sure whether ...".
+WONDERING = re.compile(r"\b(?:why|whether|any idea|wonder\w*|not sure|unsure|curious|thoughts)\b")
+# Everyday two-word verbs, said the one-word way.
+PHRASES = (
+    (r"sort(?:ing)? out", "fix"),
+    (r"get(?:ting)? rid of", "remove"),
+    (r"throw(?:ing)? in", "add"),
+    (r"hook(?:ing)? up", "connect"),
+    (r"(?:spruce|freshen|jazz)(?:ing)? up", "restyle"),
+    (r"tighten(?:ing)? up", "tidy"),
+)
+# "build is failing", "design looks dated": the first word is a noun, not an order.
+STATEMENT = re.compile(
+    r"^\w+ (?:is|are|was|fails?|failed|failing|broken|crash\w*|breaks?|doesn'?t|does not|isn'?t|won'?t|"
+    r"keeps?|has|looks?|seems?|feels?)\b"
+)
+
+SLOW = re.compile(r"\b(?:slow\w*|sluggish|lag|lags|laggy|lagging|takes (?:forever|ages|too long|so long)|latency)\b")
+FASTER = re.compile(
+    r"\b(?:faster|quicker|snappier|performance|(?:load|loading|response|start\w*) (?:time|speed)|"
+    r"load\w* (?:fast|quick)\w*|bundle size|memory (?:use|usage)|speed)\b"
+)
+BROKEN = re.compile(
+    r"\b(?:broke|broken|breaks?|crash\w*|errors?|exception|fail\w*|bugs?|buggy|freez\w*|frozen|hangs?|"
+    r"stuck|leak\w*|off[- ]by[- ](?:one|\d)|wrong\w*|incorrect\w*|glitch\w*|weird|odd|strange|messed up|cut ?off|"
+    r"overlap\w*|misaligned|blank|missing|disappear\w*|unresponsive|jumping|flicker\w*|typos?|does nothing|twice|keeps? \w+ing|no way to|"
+    r"(?:looks?|feels?|is|seems?) off|"
+    r"(?:doesn'?t|does not|won'?t|will not|isn'?t|is not|aren'?t|are not|not|can'?t|cannot|stopped|never) "
+    r"(?:\w+ )?(?:work|load|show|open|save|send|respond|submit|render|play|appear|start|log|sign|close)\w*)\b"
+)
+DATED = re.compile(r"\b(?:ugly|boring|dated|outdated|cheap|generic|bland|cluttered|amateur\w*|plain|old[- ]fashioned)\b")
+STYLISH = re.compile(
+    r"\b(?:premium|modern\w*|elegant|nicer|prettier|beautiful|professional|sleek|fresh\w*|polished|pop|"
+    r"stylish|classy|cleaner|minimal\w*|expensive|luxur\w*|responsive|mobile[- ]friendly|look\w*|feel\w*)\b"
+)
+TIDIER = re.compile(r"\b(?:readable|maintainable|simpler|cleaner code|less (?:messy|repetiti\w*)|"
+                    r"unused|dead code|duplicat\w*)\b")
+WORKING = re.compile(r"\b(?:work|works|working|pass|passes|stop \w+ing)\b")
+GOODNESS = re.compile(r"\b(?:good|any good|bad|ok|okay|solid|secure|safe|clean|well[- ]written|ready)\b")
+
+# Things that stand on their own: asking for one starts a new piece of work.
+MEDIA = _words(
+    "logo logos video videos poster flyer brochure illustration animation trailer reel post tweet thread "
+    "article essay newsletter deck presentation slides pitch thumbnail brand identity resume cv story book "
+    "campaign caption email letter"
+)
+SITES = _words("website site portfolio game installation app store shop")
+CODE = _words("function functions method class module file files variable script code test tests endpoint api "
+              "component hook query schema")
+LOOKS = _words("design layout typography styling style styles spacing theme look ui ux interface palette")
+VISUAL = LOOKS | SITES | _words(
+    "page homepage screen header footer hero navbar menu button card form dashboard sidebar modal section "
+    "text font heading title"
+)
+ANAPHOR = ("it", "this", "that", "things")
+OPINION = _words("review audit critique feedback opinion thoughts")
+CUT = re.compile(
+    r"\b(?:for|about|of|with|to|in|on|at|from|that|which|so|using|where|when|because|into|like|as|by)\b"
+)
+DETERMINER = _words("a an the some my our your this that these those its new me us him her them")
+CHANGE_OF = _words("look feel work load run pass more less be bigger smaller larger faster slower support stop")
+
+
+def _head(phrase: str) -> tuple[str, bool, str]:
+    """(head noun, points at something that exists, the words after the noun)."""
+    words = phrase.split()
+    while words and words[0] in ("me", "us"):
+        words = words[1:]
+    definite = bool(words) and words[0] in ("the", "my", "our", "your", "this", "that", "these", "those", "its", "it")
+    if words and words[0] in ("it", "this", "that") and (len(words) == 1 or words[1] not in VISUAL | CODE | MEDIA):
+        return words[0], True, " ".join(words[1:])
+    joined = " ".join(words)
+    cut = CUT.search(joined)
+    before, after = (joined[:cut.start()], joined[cut.start():]) if cut else (joined, "")
+    nouns = [word for word in before.split() if word not in DETERMINER]
+    if not nouns:
+        return "", definite, after
+    # "the homepage feel more premium", "the logo bigger": the noun ends where
+    # the description of the wanted change begins.
+    for index, word in enumerate(nouns[1:], start=1):
+        if word in CHANGE_OF or STYLISH.fullmatch(word) or SLOW.fullmatch(word):
+            return nouns[index - 1], definite, (" ".join(nouns[index:]) + " " + after).strip()
+    return nouns[-1], definite, after
+
+
+def _command(verb: str, rest: str, sentence: str) -> tuple[str, str]:
+    """(mode, family) for one order. An empty family means "not settled"."""
+    head, definite, tail = _head(rest)
+    if verb in RESUME or verb in ("keep", "pick"):
+        return CONTINUE, "continue-project"
+    if verb in SHIP:
+        return LEAVE, ""
+    if head in OPINION or verb in JUDGE:
+        return READ, "audit"
+    if verb in PROVE:
+        return READ, "verification"
+    if verb in LOOK or (verb == "show" and rest.startswith(("me", "us"))):
+        if SLOW.search(sentence) or FASTER.search(sentence):
+            return READ, "performance"
+        return READ, "bug" if BROKEN.search(sentence) else "research"
+    if verb in FIX:
+        return WRITE, "performance" if SLOW.search(sentence) else "bug"
+    if verb in SPEED:
+        return WRITE, "performance"
+    if verb in TIDY:
+        return WRITE, "refactor"
+    if verb in RESTYLE:
+        return WRITE, "refactor" if head in CODE else "ui-redesign"
+    if verb in ADD:
+        return WRITE, "feature"
+    if verb in CHANGE:
+        if FASTER.search(rest) or SLOW.search(rest):
+            return WRITE, "performance"
+        if TIDIER.search(rest) or (verb == "rename" and CODE & set(rest.split()[:3])):
+            return WRITE, "refactor"
+        if head in LOOKS:
+            return WRITE, "ui-redesign"
+        if verb == "improve":
+            if head in VISUAL:
+                return WRITE, "ui-redesign"
+            return WRITE, "" if head in ANAPHOR or not head else "feature"
+        return WRITE, "feature"
+
+    # MAKE: either something new, or a change to something that already exists.
+    alone = head in MEDIA | SITES
+    if verb == "make" and definite and (tail or not alone):
+        wanted = tail if head in ANAPHOR or tail else rest
+        if FASTER.search(wanted):
+            return WRITE, "performance"
+        if WORKING.search(wanted):
+            return WRITE, "bug"
+        if TIDIER.search(wanted):
+            return WRITE, "refactor"
+        if STYLISH.search(wanted) and (head in VISUAL or head in ANAPHOR):
+            return WRITE, "ui-redesign"
+        return WRITE, "" if head in ANAPHOR or not head else "feature"
+    if alone or re.search(r"\blanding page\b", rest):
+        return WRITE, "new-project"
+    return WRITE, "feature" if head else ""
+
+
+def _clauses(sentence: str) -> list[str]:
+    parts = re.split(r",|:|\band\b|\bbut\b|\bthen\b|\bplus\b| - | — ", sentence)
+    return [part.strip(" .!?;") for part in parts if part.strip(" .!?;")]
+
+
+def _strip_polite(clause: str) -> tuple[str, bool]:
+    polite = False
+    while True:
+        match = POLITE.match(clause)
+        if not match or not match.group(0):
+            return clause, polite
+        polite = True
+        clause = clause[match.end():]
+
+
+def read(request: str) -> dict:
+    """Read one request.
+
+    Returns ``family`` ("" when not settled), ``read_only``, ``commands`` (the
+    write families that were ordered), ``conflict`` (two kinds ordered at once),
+    ``ship`` (something was ordered to leave the machine), ``question`` and
+    ``reason``.
+    """
+    text = str(request or "").lower().replace("’", "'")
+    text = re.sub(r'"[^"]*"|“[^”]*”|`[^`]*`', " quoted ", text)
+    text = re.sub(r"\s+", " ", text).strip()
+    for phrase, verb in PHRASES:
+        text = re.sub(rf"\b{phrase}\b", verb, text)
+    orders: list[tuple[str, str]] = []
+    questions: list[str] = []
+    complaints: list[str] = []
+    for sentence in (part for part in re.split(r"(?<=[.!?;])\s+", text) if part):
+        asked = False
+        for clause in _clauses(sentence):
+            bare, polite = _strip_polite(clause)
+            if not bare or NEGATED.match(bare):
+                continue
+            if "be able to" in bare and not QUESTION.match(bare):
+                orders.append((WRITE, "feature"))
+                continue
+            want = WANT.match(bare)
+            if want:
+                wanted = bare[want.end():]
+                head, definite, tail = _head(wanted)
+                if not head:
+                    family = ""
+                elif definite or tail.startswith("to be"):
+                    family = "ui-redesign" if STYLISH.search(tail) else "feature"
+                else:
+                    family = "new-project" if head in MEDIA | SITES else "feature"
+                orders.append((WRITE, family))
+                continue
+            if bare.startswith("how about "):
+                # "how about adding a footer" is a suggestion, so an order.
+                word, _, rest = bare[len("how about "):].partition(" ")
+                stem = word.removesuffix("ing")
+                if word != stem:
+                    bare = f"{stem if stem in VERBS else stem + 'e'} {rest}"
+            verb, _, rest = bare.partition(" ")
+            question = bool(QUESTION.match(bare)) and not (polite and verb in VERBS)
+            if verb == "do" and not question:
+                verb = "give"
+            # After a question, "... and how is it done" stays a question, while
+            # "... and fix it" is still an order.
+            if question:
+                questions.append(sentence)
+                asked = True
+                continue
+            resumes = verb in ("keep", "pick") and rest.startswith(("going", "working", "up"))
+            if verb in VERBS or resumes:
+                if STATEMENT.match(bare):
+                    complaints.append(bare)
+                elif asked and not rest:
+                    continue
+                else:
+                    orders.append(_command(verb, rest.strip(), sentence))
+                continue
+            if polite and verb == "help":
+                continue
+            if WONDERING.search(bare):
+                questions.append(sentence)
+                asked = True
+            elif SLOW.search(bare) or BROKEN.search(bare) or DATED.search(bare):
+                complaints.append(bare)
+            elif sentence.endswith("?"):
+                questions.append(sentence)
+                asked = True
+
+    writes = [family for mode, family in orders if mode == WRITE]
+    reads = [family for mode, family in orders if mode == READ]
+    hands_off = bool(HANDS_OFF.search(text))
+    read_only = hands_off or (not writes and bool(reads or questions))
+    complaint = " ".join(complaints)
+
+    family, reason, conflict = "", "", []
+    if any(mode == CONTINUE for mode, _ in orders):
+        family, reason = "continue-project", "it asks to carry on"
+    elif writes and re.search(r"\bfrom scratch\b|\bnew project\b", text):
+        family, reason = "new-project", "it declares a new project"
+    elif writes:
+        named = list(dict.fromkeys(item for item in writes if item))
+        for winner, loser in (("performance", "bug"), ("refactor", "performance"), ("refactor", "bug")):
+            if winner in named and loser in named:
+                named.remove(loser)
+        if named == ["bug"] and SLOW.search(complaint):
+            named = ["performance"]
+        if len(named) == 1:
+            family, reason = named[0], "it orders this kind of change"
+        elif named:
+            conflict, reason = named, "it orders more than one kind of change"
+        else:
+            reason = "it orders a change but not what kind"
+    elif reads:
+        family = next((item for item in ("audit", "performance", "bug", "verification") if item in reads), reads[0])
+        reason = "it asks for a look or a judgement, not a change"
+    elif questions:
+        asked_text = " ".join(questions) + " " + complaint
+        first = _strip_polite(questions[0])[0]
+        if re.match(r"^(?:how (?:do|can|should|would) (?:i|we)|how to)\b", first):
+            family = "research"
+        elif SLOW.search(asked_text) or FASTER.search(asked_text):
+            family = "performance"
+        elif BROKEN.search(asked_text):
+            family = "bug"
+        elif GOODNESS.search(asked_text) or "what do you think" in asked_text:
+            family = "audit"
+        elif re.match(r"^(?:is|are|does|did|has|have|will|can|do)\b", first):
+            family = "verification"
+        else:
+            family = "research"
+        reason = "it is a question"
+    elif complaint:
+        if SLOW.search(complaint):
+            family = "performance"
+        elif BROKEN.search(complaint):
+            family = "bug"
+        else:
+            family = "ui-redesign"
+        reason = "it reports something wrong"
+    return {
+        "family": family,
+        "read_only": bool(read_only),
+        "commands": writes,
+        "conflict": conflict,
+        "ship": any(mode == LEAVE for mode, _ in orders),
+        "question": bool(questions) and not writes,
+        "reason": reason,
+    }

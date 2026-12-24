@@ -2608,6 +2608,7 @@ def _prepare_task_run(project: Path, plan: dict, args: argparse.Namespace) -> in
         raise RuntimeError_(
             "the generated task contract is not usable: " + "; ".join(contract_problems)
         )
+    _require_git_commit(project)
     if run_root.exists():
         leftovers = sorted(item.name for item in run_root.iterdir())
         if leftovers == [LOG_NAME]:
@@ -2705,6 +2706,7 @@ def _attachable_run(project: Path, plan: dict, runs: list[Path]) -> Path:
 def _attach_task_run(project: Path, plan: dict, runs: list[Path], args: argparse.Namespace) -> int:
     """Attach one bounded task to the existing project history without a second run."""
     run_root = _attachable_run(project, plan, runs)
+    _require_git_commit(project)
     design_sha = ""
     design_path = project / "DESIGN.md"
     if design_path.is_file():
@@ -2742,6 +2744,26 @@ def _attach_task_run(project: Path, plan: dict, runs: list[Path], args: argparse
     print(f"History preserved: run {state.get('run_id')} keeps its identity and prior task records.")
     print("From you: nothing yet — run it with `ariadne.py task-run`, or perform it in this session and record the return with `ariadne.py task-return`.")
     return 0
+
+
+def _require_git_commit(project: Path) -> None:
+    """Refuse preparation when there is no commit to compare a worker's changes against."""
+    try:
+        found = subprocess.run(
+            ["git", "rev-parse", "--verify", "--quiet", "HEAD"], cwd=project, capture_output=True,
+        ).returncode == 0
+    except OSError:
+        found = False
+    if not found:
+        raise RuntimeError_(
+            "This project has no saved git commit, so Ariadne could not check afterwards what was "
+            "changed. Nothing was prepared.\n"
+            "To continue, run these once in the project folder (leave passwords and .env files out), "
+            "then ask again:\n"
+            "  git init\n"
+            "  git add <your files>\n"
+            '  git commit -m "before Ariadne"'
+        )
 
 
 def task_start_command(args: argparse.Namespace) -> int:
@@ -3198,6 +3220,42 @@ def ingest_task_return(
     entry: dict,
     packet: Path,
     text: str,
+    **options,
+) -> dict:
+    """Record one return; when it is refused, record that and say how to continue.
+
+    The judgement is :func:`_checked_task_return`'s alone. This only closes the
+    ingest operation as refused, so the task does not go on reading as if a
+    worker were still running.
+    """
+    try:
+        return _checked_task_return(run_root, state, entry, packet, text, **options)
+    except RuntimeError_ as exc:
+        manifest = json.loads(read(packet / TRANSPORT.MANIFEST_NAME))
+        task = TASKX.find_task_for_packet(state, str((manifest.get("worker") or {}).get("task_id", "")))
+        attempt = TASKX.attempt_for(task, entry["id"]) if task is not None else None
+        if attempt is None or str(attempt.get("state")) not in ("prepared", "running"):
+            raise
+        operation = TASKX.started_operation(task, "ingest-return") or TASKX.begin_operation(
+            task, kind="ingest-return", attempt_id=str(attempt.get("attempt_id", "")),
+        )
+        TASKX.fail_operation(task, str(operation["operation_id"]), detail=str(exc), state_value="refused")
+        write_state(run_root, state)
+        raise RuntimeError_(
+            f"{exc}\n"
+            "To continue: put right what is named above (restore any file this task was not allowed to "
+            "change), then send the return again with `ariadne.py task-return --input <file> --project "
+            "<project>`. To give up this attempt instead: `ariadne.py task-run --project <project> "
+            "--abandon-open`."
+        ) from None
+
+
+def _checked_task_return(
+    run_root: Path,
+    state: dict,
+    entry: dict,
+    packet: Path,
+    text: str,
     *,
     source_label: str,
     adapter_id: str = "",
@@ -3349,7 +3407,10 @@ def ingest_task_return(
             "Return handoff rejected: worker changes are "
             + str(scope["status"])
             + ": "
-            + ", ".join(scope.get("outside") or scope.get("sensitive") or scope.get("immutable") or [])
+            + ", ".join(
+                scope.get("outside") or scope.get("sensitive") or scope.get("immutable")
+                or ["the project's git state could not be read, or changed"]
+            )
         )
     reported_scope = re.search(r"(?im)^\*\*Scope status:\*\*\s*(.+?)\s*$", text)
     reported_scope = reported_scope.group(1).strip().lower() if reported_scope else "not checked"
@@ -6278,7 +6339,7 @@ def task_recover_command(args: argparse.Namespace) -> int:
             open_executions=EXECUTION.open_executions(state),
         )
         safe = str(recovery.get("safe_continuation", ""))
-        if safe in ("wait-or-abandon-open",) and not getattr(args, "abandon_open", False):
+        if safe in ("wait-or-abandon-open", "resubmit-return") and not getattr(args, "abandon_open", False):
             print("Recovery stopped: " + str(recovery.get("required_human_action", "")))
             return 2
         if safe in ("stop-stale-evidence", "escalate"):

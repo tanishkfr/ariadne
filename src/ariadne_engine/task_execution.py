@@ -565,6 +565,7 @@ TASK_SCHEMA = "task-execution-1"
 TASK_STATES = (
     "prepared",
     "worker-running",
+    "return-refused",
     "repair-pending",
     "returned",
     "validated",
@@ -1792,6 +1793,15 @@ def proof_current_problems(task: Mapping) -> list[str]:
 
 # ----------------------------------------------------------------- resume view
 
+def refused_return(task: Mapping | None, attempt: Mapping | None) -> str:
+    """Why this attempt's latest return was refused, or "" when it was not."""
+    for item in reversed((task or {}).get("operations") or ()):
+        if (str(item.get("kind", "")) == "ingest-return"
+                and str(item.get("attempt_id", "")) == str((attempt or {}).get("attempt_id", ""))):
+            return str(item.get("detail", "")) if str(item.get("state")) == "refused" else ""
+    return ""
+
+
 def task_status_value(
     task: Mapping,
     *,
@@ -1834,6 +1844,8 @@ def task_status_value(
     if review_applies and str(review.get("outcome")) == "failed":
         return "review-failed"
     state_value = str(attempt.get("state", ""))
+    if state_value in ("prepared", "running") and refused_return(task, attempt):
+        return "return-refused"
     if state_value == "prepared":
         return "prepared"
     if state_value == "running":
@@ -1899,6 +1911,9 @@ def recovery_view(
             )
         else:
             safe = "record-interruption"
+    elif status_value == "return-refused":
+        safe = "resubmit-return"
+        human = refused_return(task, attempt)
     elif status_value == "returned":
         safe = "recover-validation" if validation_path is not None and validation_path.is_file() else "validate"
     elif status_value == "validated":
@@ -1978,6 +1993,10 @@ def continuation_point(task: Mapping, *, review_required: bool) -> str:
     return {
         "prepared": "run the prepared attempt in a worker adapter (task-run), or perform it in this session and record the return",
         "worker-running": "wait for the worker, or recover the interrupted attempt in the operations log",
+        "return-refused": (
+            "the last return was refused: put right what it names and send it again (task-return), "
+            "or give up this attempt (task-run --abandon-open)"
+        ),
         "repair-pending": "prepare the bounded repair attempt (task-repair) from the recorded validation failure",
         "returned": "run Ariadne's independent validation (task-validate) before anything else",
         "validated": "run Ariadne Proof Pass against the original request (task-verify)",

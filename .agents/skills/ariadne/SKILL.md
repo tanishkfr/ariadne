@@ -85,7 +85,13 @@ Interpret first, then act:
    - **task** — run `ariadne.py task-start` with the same request, plus
      `--scope <path>` for every permitted file, directory, or narrow glob and
      `--validate "<command>"` for every bounded validation command. These two
-     are part of the bounded worker contract; never invent them. The prepared T1
+     are part of the bounded worker contract; never invent them. When the plan's
+     question carries a suggestion, put it to the user as one plain question and
+     use it only after they agree; do not ask them to work out files or commands
+     themselves. A task also needs a saved git commit: if `task-start` says there
+     is none, explain it in plain words and make one only with their agreement,
+     leaving secrets out. If a return is refused, the refusal and `task-status`
+     say why and how to continue. The prepared T1
      packet is the work surface, and its selected skill methods are inside it.
      Then carry the task through its lifecycle without making the user operate
      packet machinery:

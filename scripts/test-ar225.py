@@ -18,6 +18,7 @@ import importlib.util
 import io
 import json
 import shutil
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -99,7 +100,18 @@ def workspace():
         shutil.rmtree(path, ignore_errors=True)
 
 
-def make_project(base: Path, name: str = "app", *, files: dict | None = None) -> Path:
+def commit_all(project: Path) -> None:
+    """A task needs a commit to compare the worker's changes against."""
+    for command in (
+        ["init", "-q"], ["add", "-A"],
+        ["-c", "user.email=fixture@example.com", "-c", "user.name=Fixture", "commit", "-qm", "fixture"],
+    ):
+        subprocess.run(["git", *command], cwd=project, capture_output=True, check=True)
+
+
+def make_project(
+    base: Path, name: str = "app", *, files: dict | None = None, commit: bool = True,
+) -> Path:
     project = base / name
     project.mkdir(parents=True)
     (project / "package.json").write_text(
@@ -112,6 +124,8 @@ def make_project(base: Path, name: str = "app", *, files: dict | None = None) ->
         target = project / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text, encoding="utf-8")
+    if commit:
+        commit_all(project)
     return project
 
 
@@ -883,6 +897,112 @@ def the_suite_workspace_never_touches_a_real_project():
         project = make_project(base)
         assert str(project).startswith(tempfile.gettempdir())
         assert not (ROOT / project.name).exists()
+
+
+# ------------------------------------------- plain requests (2.5, finding 3)
+
+PLAIN_REQUESTS = (
+    ("fix the total function, it is off by one", "bug", False),
+    ("make the homepage feel more premium", "ui-redesign", False),
+    ("the button looks weird on mobile", "bug", False),
+    ("build me a portfolio website for my photography", "new-project", False),
+    ("why is the page slow", "performance", True),
+    ("add dark mode", "feature", False),
+    ("design a logo", "new-project", False),
+    ("make a 30 second launch video", "new-project", False),
+    ("clean up the code in calc.py", "refactor", False),
+    ("write a LinkedIn post about my project", "new-project", False),
+    ("it's broken", "bug", False),
+    ("change the heading to Welcome", "feature", False),
+    ("redesign the whole landing page", "ui-redesign", False),
+    ("is this good?", "audit", True),
+)
+
+SENTENCE_SHAPES = (
+    ("the checkout crashes when the cart is empty", "bug", False),
+    ("can you make the signup button bigger", "feature", False),
+    ("why does the build fail?", "bug", True),
+    ("why does the build fail? please fix it", "bug", False),
+    ("don't change anything, just explain how auth works", "research", True),
+    ("how do I add dark mode?", "research", True),
+    ("does the contact form actually send?", "verification", True),
+    ("should I use React or Vue?", "research", True),
+    ("review my code and tell me what's weak", "audit", True),
+    ("build a video player", "feature", False),
+    ("make my app load faster", "performance", False),
+    ("make the tests pass", "bug", False),
+    ('change the heading to "Why is this broken?"', "feature", False),
+    ("the list takes forever to load", "performance", False),
+)
+
+
+def small_site(base: Path) -> Path:
+    project = base / "site"
+    project.mkdir()
+    (project / "index.html").write_text("<h1>Hi</h1>", encoding="utf-8")
+    (project / "calc.py").write_text("def total(values):\n    return sum(values) - 1\n", encoding="utf-8")
+    (project / "test_calc.py").write_text("import unittest\n", encoding="utf-8")
+    return project
+
+
+@case
+def everyday_requests_are_read_by_the_shape_of_the_sentence():
+    wrong = []
+    with workspace() as base:
+        project = small_site(base)
+        for request, family, read_only in PLAIN_REQUESTS + SENTENCE_SHAPES:
+            plan = tasks.plan(request=request, project=project)
+            found = (plan["frame"]["family"], plan["frame"]["read_only"])
+            if found != (family, read_only):
+                wrong.append((request, found))
+            if read_only and plan["write_authorization"] != "none":
+                wrong.append((request, "a question was given write permission"))
+    assert not wrong, wrong
+
+
+@case
+def an_unsettled_request_gets_one_question_a_suggestion_and_no_permission():
+    with workspace() as base:
+        project = small_site(base)
+        for request in ("deploy it", "make it better", "add a contact form and fix the broken nav"):
+            plan = tasks.plan(request=request, project=project)
+            assert plan["frame"]["family"] == "", (request, plan["frame"])
+            assert plan["write_authorization"] == "none", request
+            assert [item["slot"] for item in plan["questions"]] == ["family"], plan["questions"]
+            assert "Suggested:" in plan["questions"][0]["question"], plan["questions"]
+        assert tasks.plan(request="deploy it", project=project)["status"] == tasks.STATUS_BLOCKED
+        assert tasks.plan(request="push my changes", project=project)["status"] == tasks.STATUS_BLOCKED
+
+
+@case
+def scope_and_check_are_suggested_from_the_project_and_never_applied():
+    with workspace() as base:
+        project = small_site(base)
+        plan = tasks.plan(request="fix the total function, it is off by one", project=project)
+        suggested = {item["slot"]: item["suggested"] for item in plan["questions"]}
+        assert suggested == {"scope": "calc.py", "validation": "python -m unittest"}, suggested
+        assert plan["scope"]["declared"] == [] and plan["validation"]["declared"] == []
+        assert plan["status"] == tasks.STATUS_NEEDS_HUMAN
+        for index in range(5):
+            (project / f"total_{index}.py").write_text("def total():\n    pass\n", encoding="utf-8")
+        assert tasks.suggested_scope(project, "fix the total function") == []
+
+
+@case
+def a_project_without_a_commit_is_told_before_anything_is_prepared():
+    with workspace() as base:
+        project = make_project(base, commit=False)
+        arguments = (
+            "task-start", "--project", str(project), "--request", BUG_REQUEST,
+            "--scope", "src", "--validate", "npm run test",
+        )
+        for initialise in (False, True):
+            if initialise:
+                subprocess.run(["git", "init", "-q"], cwd=project, capture_output=True, check=True)
+            code, text = run_cli(*arguments)
+            assert code == 1, text
+            assert "no saved git commit" in text and "git commit" in text, text
+            assert not run_root_for(project).exists()
 
 
 def main() -> int:

@@ -691,6 +691,28 @@ def unauthorized_file_changes_are_rejected():
 
 
 @case
+def a_refused_return_says_how_to_continue_and_is_not_left_running():
+    require_pytest()
+    with workspace() as base:
+        project = make_project(base)
+        assert start_task(project)[0] == 0
+        code, text = run_task(project, base, "outofscope")
+        assert code != 0 and "out-of-scope" in text, text
+        assert "To continue:" in text and "bystander.txt" in text, text
+        code, status = run_cli("task-status", "--project", str(project))
+        assert code == 0 and "return-refused" in status, status
+        assert "worker-running" not in status and "bystander.txt" in status, status
+        # Still refused while the stray file is there: the judgement is unchanged.
+        code, text = run_cli("task-run", "--project", str(project), "--adapter", "host-session")
+        assert code == 2 and "out-of-scope" in text, text
+        (project / "bystander.txt").unlink()
+        (project / "export.py").write_text(FIXED_EXPORT, encoding="utf-8")
+        code, text = run_cli("task-run", "--project", str(project), "--adapter", "host-session")
+        state = state_of(run_root_for(project))
+        assert current_task(state)["attempts"][-1]["state"] == "validated", (text, current_task(state)["attempts"])
+
+
+@case
 def failed_validation_triggers_bounded_repair_and_recovers():
     require_pytest()
     with workspace() as base:

@@ -30,11 +30,12 @@ transport do that, from this plan.
 from __future__ import annotations
 
 import json
+import os
 import re
 from pathlib import Path
 from typing import Mapping, Sequence
 
-from . import contracts, orchestration, routing, skills
+from . import contracts, orchestration, reading, routing, skills
 from .contracts import ContractError
 
 PLAN_POLICY = "task-entry-plan-1"
@@ -332,24 +333,14 @@ def interpret(
     else:
         object_value, object_source, object_kind = "UNRESOLVED", "not-observed", "unresolved"
 
+    sentence = reading.read(text)
     family_matches: dict[str, list[str]] = {}
     for family_name, tokens in FAMILY_EVIDENCE.items():
         hits = _matches(tokens, text)
         if hits:
             family_matches[family_name] = hits
     candidates = sorted(family_matches)
-    conflicted = False
     resolution_note = ""
-    if len(candidates) > 1:
-        pair = frozenset(candidates)
-        resolved = OVERLAP_RESOLUTIONS.get(pair)
-        if resolved:
-            resolution_note = OVERLAP_REASONS[pair]
-            candidates = [resolved]
-        else:
-            conflicted = True
-    family = ""
-    family_source = ""
     if declared_intent:
         if declared_intent not in INTENT_FAMILIES:
             raise TaskPlanError(
@@ -357,19 +348,20 @@ def interpret(
                 f"choose one of {', '.join(INTENT_FAMILIES)}"
             )
         family, family_source = declared_intent, "user-declared"
-    elif len(candidates) == 1:
-        family, family_source = candidates[0], "rule-derived"
-    elif conflicted:
-        family, family_source = "", "conflicting-evidence"
-
-    if not family and not declared_intent and not conflicted:
-        object_from_request = object_source in ("rule-derived", "user-declared")
-        if action in ("CREATE", "TRANSFORM") and object_kind == "creative" and object_from_request:
-            family, family_source = "new-project", "rule-derived"
-        elif action in ("CREATE", "EXTEND", "TRANSFORM") and object_kind == "technical" and object_from_request:
-            family, family_source = "feature", "rule-derived"
-        elif action == "ANALYZE" and object_kind == "technical" and object_from_request:
-            family, family_source = "audit", "rule-derived"
+    elif sentence["family"]:
+        family, family_source = sentence["family"], "rule-derived"
+    else:
+        family, family_source = "", "conflicting-evidence" if sentence["conflict"] else ""
+    pair = frozenset(candidates)
+    if OVERLAP_RESOLUTIONS.get(pair) == family:
+        resolution_note, candidates = OVERLAP_REASONS[pair], [family]
+    # A question, or "do not change anything", is read-only whatever else was
+    # found. A declared write action is the caller's own reading and outranks it.
+    asks_only = bool(sentence["read_only"]) and str(declared_action or "").upper() in ("", "ANALYZE")
+    if asks_only and not declared_action:
+        action, action_source = "ANALYZE", "rule-derived (" + sentence["reason"] + ")"
+    if object_kind == "unresolved" and not evidence.get("empty", True):
+        object_value, object_source, object_kind = "the existing project", "runtime-observed", "technical"
 
     if family == "new-project":
         explicit_new = _matches(FAMILY_EVIDENCE["new-project"], text)
@@ -377,6 +369,8 @@ def interpret(
             resolution_note = resolution_note or (
                 "the request itself declares a new project, so existing files do not reclassify it"
             )
+        elif reading.MEDIA & set(re.findall(r"[a-z]+", text.lower())):
+            resolution_note = "a standalone piece is new work even inside an existing project"
         elif evidence.get("has_source_tree") and not evidence.get("creative_documents"):
             family, family_source = "feature", "runtime-observed (existing source tree)"
             resolution_note = "the project already contains source; this extends it rather than starting over"
@@ -385,19 +379,26 @@ def interpret(
             resolution_note = "the project already carries Ariadne documents; continue it instead"
 
     write_hits = _matches(WRITE_EVIDENCE, text)
-    deploy_hits = _matches(DEPLOY_EVIDENCE, text)
-    read_only = family in READ_ONLY_FAMILIES or (family == "audit" and not write_hits)
+    deploy_hits = _matches(DEPLOY_EVIDENCE, text) or (["push"] if sentence["ship"] else [])
+    read_only = asks_only or family in READ_ONLY_FAMILIES or (family == "audit" and not sentence["commands"])
     design_obligation = family == "ui-redesign" or (
         family in ("new-project",) and object_kind == "creative"
     )
     unresolved: list[dict] = []
     if not family:
+        if sentence["conflict"]:
+            question = f"That is two jobs ({' and '.join(sentence['conflict'])}). Which should I do first?"
+            suggested = f"the {sentence['conflict'][0]} one"
+        else:
+            question = (
+                "Should I only look and tell you what I find, or change something? "
+                "If change, say what should be different."
+            )
+            suggested = "only look, and change nothing"
         unresolved.append({
             "slot": "family",
-            "question": (
-                "What outcome do you want: fix a defect, add a capability, improve speed, "
-                "refactor, audit the code, understand it, or start a new project?"
-            ),
+            "question": f"{question} (Suggested: {suggested}.)",
+            "suggested": suggested,
             "why": "the request does not resolve to one intent family",
         })
     if object_kind == "unresolved":
@@ -428,7 +429,7 @@ def interpret(
         "family_source": family_source,
         "read_only": bool(read_only),
         "design_obligation": bool(design_obligation),
-        "write_requested": bool(write_hits) and not read_only,
+        "write_requested": bool(write_hits or sentence["commands"]) and not read_only,
         "deploy_requested": bool(deploy_hits),
         "candidates": candidates,
         "evidence": {
@@ -439,6 +440,7 @@ def interpret(
             "write_intent": write_hits,
             "deploy_intent": deploy_hits,
             "resolution": resolution_note,
+            "reading": sentence["reason"],
         },
         "confidence": confidence,
         "unresolved": unresolved,
@@ -469,6 +471,8 @@ def _workflow_for(
             "reason": "the request continues a project, but no run records this project",
             "resume": {},
         }
+    if frame.get("read_only") and family != "audit" and family not in PROJECT_FAMILIES:
+        return {"family": WORKFLOW_TASK, "reason": "a question is looked into, not acted on", "resume": {}}
     if family in PROJECT_FAMILIES and runs:
         return {
             "family": WORKFLOW_UNRESOLVED,
@@ -529,22 +533,100 @@ def _workflow_for(
     return result
 
 
-def _questions_for(frame: Mapping, *, scope: Sequence[str], validation: Sequence[str], workflow: Mapping) -> list[dict]:
+def _questions_for(
+    frame: Mapping, *, scope: Sequence[str], validation: Sequence[str], workflow: Mapping,
+    suggested_scope: Sequence[str] = (), detected: Sequence[str] = (),
+) -> list[dict]:
+    """The open questions. Each suggestion is offered, never applied."""
     questions = [dict(item) for item in frame.get("unresolved") or ()]
     if workflow.get("family") == WORKFLOW_TASK and not frame.get("read_only"):
         if not scope:
+            suggested = ", ".join(suggested_scope)
             questions.append({
                 "slot": "scope",
-                "question": "Which files, directories, or modules may I change? A bounded scope is part of the task contract.",
+                "question": (
+                    f"Which files may I change? (Suggested: only {suggested}. Say yes, or name others.)"
+                    if suggested else
+                    "Which files may I change? If you are not sure, name the page or feature and I "
+                    "will list the files before I touch any."
+                ),
+                "suggested": suggested,
                 "why": "the worker contract refuses an unbounded or guessed scope",
             })
         if not validation:
+            suggested = detected[0] if detected else ""
             questions.append({
                 "slot": "validation",
-                "question": "Which command should prove the change works? (for example: npm test, pytest, cargo test)",
+                "question": (
+                    f"Which command should check the result? (Suggested: `{suggested}`. Say yes, or give another.)"
+                    if suggested else
+                    "Which command should check the result? I found none in this project. "
+                    "(Suggested: I add one small test and use that.)"
+                ),
+                "suggested": suggested,
                 "why": "a task packet needs at least one required validation command the engine can rerun",
             })
     return questions
+
+
+CODE_SUFFIXES = (
+    ".py", ".js", ".mjs", ".ts", ".tsx", ".jsx", ".vue", ".svelte", ".astro", ".html", ".css", ".scss",
+    ".go", ".rs", ".java", ".rb", ".php", ".cs", ".swift", ".kt",
+)
+SKIPPED_DIRECTORIES = ("node_modules", "dist", "build", "venv", "__pycache__", "target", "vendor", "coverage")
+SUGGESTION_FILE_LIMIT = 400
+SUGGESTION_SCOPE_LIMIT = 3
+NOT_A_NAME = frozenset(
+    "the this that add fix make change with from into for and but not are was why how what when "
+    "page file code app new its has have can you our all one off out".split()
+)
+
+
+def suggested_scope(project: Path, request: str) -> list[str]:
+    """The few files a request most plausibly means, or nothing.
+
+    Narrowest evidence first: a file the request names, a file named after a
+    word in it, a file that defines such a word, and last the project's only
+    code file. More than a few candidates suggests nothing: a suggestion must
+    never widen what may be changed.
+    """
+    files: list[str] = []
+    for root, directories, names in os.walk(project):
+        directories[:] = sorted(
+            name for name in directories if not name.startswith(".") and name not in SKIPPED_DIRECTORIES
+        )
+        for name in sorted(names):
+            relative = (Path(root) / name).relative_to(project).as_posix()
+            lowered = relative.lower()
+            if not lowered.endswith(CODE_SUFFIXES) or re.search(r"(^|/)(tests?/|test_)|\.(test|spec)\.", lowered):
+                continue
+            if any(segment in lowered for segment in routing.SENSITIVE_SEGMENTS):
+                continue
+            files.append(relative)
+        if len(files) > SUGGESTION_FILE_LIMIT:
+            return []
+    text = str(request or "").lower()
+    words = set(re.findall(r"[a-z_][a-z0-9_]{2,}", text)) - NOT_A_NAME
+
+    def defines(relative: str) -> bool:
+        if not words:
+            return False
+        try:
+            content = (project / relative).read_text(encoding="utf-8", errors="ignore")[:100_000]
+        except OSError:
+            return False
+        names = "|".join(re.escape(word) for word in words)
+        return bool(re.search(rf"(?i)\b(?:def|function|class|const|let|func|fn)\s+(?:{names})\b", content))
+
+    for candidates in (
+        [item for item in files if Path(item).name.lower() in text],
+        [item for item in files if Path(item).stem.lower() in words],
+        [item for item in files if defines(item)],
+        files if len(files) == 1 else [],
+    ):
+        if candidates:
+            return candidates if len(candidates) <= SUGGESTION_SCOPE_LIMIT else []
+    return []
 
 
 def _protected_scope(scope: Sequence[str], frame: Mapping) -> list[dict]:
@@ -588,6 +670,8 @@ def _detected_validation(project: Path, evidence: Mapping) -> list[str]:
             pass
     if "pyproject.toml" in (evidence.get("source_markers") or []) or (Path(project) / "tests").is_dir():
         detected.append("python -m pytest")
+    elif any(Path(project).glob("test_*.py")):
+        detected.append("python -m unittest")
     if "Cargo.toml" in (evidence.get("source_markers") or []):
         detected.append("cargo test")
     if "go.mod" in (evidence.get("source_markers") or []):
@@ -786,7 +870,9 @@ def plan(
         if path_problems:
             raise TaskPlanError("the execution path lost required verification: " + "; ".join(path_problems))
 
-    write_authorization = "none" if frame["read_only"] else "bounded"
+    write_authorization = (
+        "none" if frame["read_only"] or workflow["family"] == WORKFLOW_UNRESOLVED else "bounded"
+    )
     host = skills.host_capabilities(declared_capabilities)
     selection = skills.select_skills(
         intent_family=str(frame["family"] or ""),
@@ -815,8 +901,12 @@ def plan(
         capture_capability=capture_capability,
         render_target=render_target,
     )
+    detected = _detected_validation(project, evidence)
+    open_scope = not scope and workflow["family"] == WORKFLOW_TASK and not frame["read_only"]
     questions = _questions_for(
         frame, scope=scope, validation=validation, workflow=workflow,
+        suggested_scope=suggested_scope(project, request) if open_scope else (),
+        detected=detected,
     )
     gaps = [dict(item) for item in selection.get("gaps") or []]
     if rendered_acceptance["required"] and str(
@@ -889,7 +979,7 @@ def plan(
         },
         "validation": {
             "declared": [str(item) for item in validation],
-            "detected": _detected_validation(project, evidence),
+            "detected": detected,
             "requirement": "at least one required command before a worker packet is prepared",
         },
         "dependencies": [str(item) for item in dependencies],
