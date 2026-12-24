@@ -42,6 +42,40 @@ def fixture_project(root: Path) -> Path:
     return project
 
 
+def formatted_fixture_project(root: Path) -> Path:
+    """Ordinary formatted markdown: bold, inline code, and wrapped values."""
+    project = root / "formatted-project"
+    project.mkdir(parents=True)
+    (project / "PROJECT.md").write_text("# PROJECT\n\n## Goal\n\nMake the archive legible.\n", encoding="utf-8")
+    (project / "DESIGN.md").write_text(
+        "# DESIGN\n\n**Status:** locked at G1 on 2026-08-23\n\n"
+        "## Design thesis\n\n**A red thread makes every archive fragment part of one remembered route.**\n\n"
+        "## Signature moment\n\n"
+        "- **What / where:** A **red thread** crosses the archive boundary and\n"
+        "  keeps going through the index column.\n"
+        "- **Why memorable:** The connection becomes physical.\n"
+        "- **Mobile equivalent:** The thread becomes a vertical reading rail\n"
+        "  along the narrow margin.\n\n"
+        "## Interaction principles\n\n"
+        "Selecting a fragment **tightens the thread** and reveals its `source` as a\n"
+        "second line in the margin.\n\n"
+        "## Responsive behaviour\n\n| Width | Composition |\n|---|---|\n"
+        "| 375 | The thread becomes a vertical reading rail. |\n"
+        "| 1280 | The title crosses into the archive index. |\n",
+        encoding="utf-8",
+    )
+    (project / "HANDOFF.md").write_text(
+        "# HANDOFF\n\n## Decisions that are fixed\n\n| Decision | Value |\n|---|---|\n"
+        "| Typography | **editorial serif**, 8x scale |\n| Palette | warm paper, red thread |\n"
+        "| Grid | eight columns with one boundary break |\n| Motion | continuity, 360ms |\n",
+        encoding="utf-8",
+    )
+    (project / "AGENTS.md").write_text(
+        "# AGENTS\n\n| **Last gate passed** | G1 |\n", encoding="utf-8"
+    )
+    return project
+
+
 def self_test() -> int:
     cases = []
 
@@ -127,6 +161,71 @@ def self_test() -> int:
             "unverified evidence cannot satisfy an observed visual target",
             "visual result is not observed: design-thesis at 375px"
             in project_problems(project, "visual"),
+        )
+
+        # Formatted markdown: bold marks, inline code, and wrapped label values.
+        formatted = formatted_fixture_project(workspace)
+        try:
+            formatted_ledger = create_ledger(formatted)
+            formatted_error = ""
+        except OperationsError as exc:
+            formatted_ledger = {"requirements": []}
+            formatted_error = str(exc)
+
+        def formatted_requirement(value: str) -> dict:
+            return next(
+                (item for item in formatted_ledger["requirements"] if item.get("id") == value),
+                {},
+            )
+
+        formatted_signature = formatted_requirement("signature-moment")
+        case(
+            "formatted markdown with bold and wrapped values derives a clean trace",
+            not formatted_error
+            and bool(formatted_ledger["requirements"])
+            and not ledger_problems(formatted, formatted_ledger),
+        )
+        case(
+            "wrapped What/where keeps the first-line decision as anchor and the full value in the requirement",
+            formatted_signature.get("decision") == "A red thread crosses the archive boundary and"
+            and formatted_signature.get("design_source", {}).get("anchor")
+            == formatted_signature.get("decision")
+            and "keeps going through the index column."
+            in formatted_signature.get("implementation_requirement", "")
+            and "along the narrow margin"
+            in formatted_signature.get("implementation_requirement", ""),
+        )
+        case(
+            "bold inside a fixed decision cell is matched through cleaned markdown",
+            formatted_requirement("fixed-typography").get("decision") == "editorial serif, 8x scale",
+        )
+        case(
+            "wrapped interaction principles with bold and code are cleaned and anchored",
+            formatted_requirement("interaction-principles").get("decision")
+            == "Selecting a fragment tightens the thread and reveals its source as a second line in the margin.",
+        )
+        exact_md = formatted / "exact.md"
+        exact_md.write_text("**bold** text in markdown\n", encoding="utf-8")
+        exact_txt = formatted / "exact.txt"
+        exact_txt.write_text("**bold** text in plain text\n", encoding="utf-8")
+        try:
+            markdown_anchor_allowed = (
+                evidence_record(exact_md, "bold text", formatted)["anchor"] == "bold text"
+            )
+        except OperationsError:
+            markdown_anchor_allowed = False
+        case("markdown anchor is present through cleaned text", markdown_anchor_allowed)
+        try:
+            evidence_record(exact_txt, "bold text", formatted)
+            non_markdown_anchor_allowed = True
+        except OperationsError:
+            non_markdown_anchor_allowed = False
+        case("non-markdown source anchors stay exact", not non_markdown_anchor_allowed)
+        case(
+            "artifact problems applies the same markdown anchor rule",
+            artifact_problems({
+                "path": str(exact_md), "sha256": digest(exact_md), "anchor": "bold text",
+            }, "fixture") == [],
         )
 
         # 2.3C-R: a deliberately reconciled contract re-anchors its trace instead

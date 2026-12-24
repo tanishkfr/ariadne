@@ -147,7 +147,9 @@ def evidence_record(
         or any(token in lowered for token in ("credential", "secret", "token"))
     ):
         raise OperationsError("credential files cannot be creative evidence")
-    if anchor and anchor not in path.read_text(encoding="utf-8", errors="ignore"):
+    if anchor and not anchor_present(
+        path, path.read_text(encoding="utf-8", errors="ignore"), anchor
+    ):
         raise OperationsError(f"evidence anchor is absent from {path}: {anchor}")
     record = {"path": str(path), "sha256": digest(path)}
     if anchor:
@@ -187,6 +189,16 @@ def clean(value: str) -> str:
     return " ".join(value.split()).strip()
 
 
+def anchor_present(path: Path, text: str, anchor: str) -> bool:
+    """Markdown anchors compare cleaned text; other sources stay exact."""
+    if anchor in text:
+        return True
+    if path.suffix.lower() != ".md":
+        return False
+    cleaned = clean(anchor)
+    return bool(cleaned) and cleaned in clean(text)
+
+
 def design_thesis(text: str) -> str:
     for line in section(text, "Design thesis").splitlines():
         candidate = clean(line)
@@ -198,6 +210,30 @@ def design_thesis(text: str) -> str:
 def labelled_value(value: str, label: str) -> str:
     match = re.search(rf"(?im)^\s*[-*]?\s*\*\*{re.escape(label)}:\*\*\s*(.+)$", value)
     return clean(match.group(1)) if match else ""
+
+
+def labelled_full_value(value: str, label: str) -> str:
+    """The first line plus wrapped continuation lines up to the next block."""
+    lines = value.splitlines()
+    pattern = re.compile(rf"(?i)^\s*[-*]?\s*\*\*{re.escape(label)}:\*\*\s*(.+)$")
+    for index, line in enumerate(lines):
+        match = pattern.match(line)
+        if not match:
+            continue
+        parts = [match.group(1).strip()]
+        for following in lines[index + 1:]:
+            stripped = following.strip()
+            if not stripped:
+                break
+            if re.match(r"^#{1,6}\s", stripped) or stripped.startswith("|"):
+                break
+            if re.match(r"^[-*+]\s+", stripped) or re.match(r"^\d+[.)]\s+", stripped):
+                break
+            if re.match(r"^\*\*[^*]+:\*\*", stripped) or re.match(r"^\*\*[^*]+\*\*\s*:", stripped):
+                break
+            parts.append(stripped)
+        return clean(" ".join(parts))
+    return ""
 
 
 def design_locked(project: Path) -> bool:
@@ -260,11 +296,13 @@ def derive_requirements(project: Path) -> list[dict]:
     signature_section = section(design, "Signature moment")
     signature = labelled_value(signature_section, "What / where")
     mobile = labelled_value(signature_section, "Mobile equivalent")
+    full_signature = labelled_full_value(signature_section, "What / where") or signature
+    full_mobile = labelled_full_value(signature_section, "Mobile equivalent") or mobile
     if not signature or not mobile:
         raise OperationsError("DESIGN.md signature moment and mobile equivalent are required")
     requirements.append(_requirement(
         "signature-moment", "signature", signature,
-        f"Implement {signature}; at narrow widths preserve it as: {mobile}",
+        f"Implement {full_signature}; at narrow widths preserve it as: {full_mobile}",
         design_path, signature, 1, [375, 1280], "interaction",
     ))
 
@@ -1142,7 +1180,9 @@ def artifact_problems(record: dict, label: str) -> list[str]:
     if digest(path) != record.get("sha256"):
         return [f"{label} artifact changed after evidence was recorded: {path}"]
     anchor = record.get("anchor")
-    if anchor and anchor not in path.read_text(encoding="utf-8", errors="ignore"):
+    if anchor and not anchor_present(
+        path, path.read_text(encoding="utf-8", errors="ignore"), anchor
+    ):
         return [f"{label} anchor is no longer present: {anchor}"]
     return []
 

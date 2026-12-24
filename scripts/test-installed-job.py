@@ -555,9 +555,16 @@ DESIGN_LOCKED_MD = """# DESIGN
 
 ## Signature moment
 
-- **What / where:** A speaking line crosses the listening boundary.
+- **What / where:** A **speaking line** crosses the listening boundary and
+  turns into a horizontal sound trace that follows the voice.
 - **Why memorable:** Sound becomes a typographic gesture.
-- **Mobile equivalent:** The line becomes a vertical sound trace.
+- **Mobile equivalent:** The line becomes a vertical sound trace
+  along the edge of the narrow screen.
+
+## Interaction principles
+
+Selecting the line **tightens the gesture** and exposes its `source` as a
+second reading layer on every viewport.
 
 ## Responsive behaviour
 
@@ -624,7 +631,7 @@ A small typographic interaction for testing the Ariadne runtime.
 
 | Decision | Value |
 |---|---|
-| Typography | system sans, 6x ratio |
+| Typography | **system sans**, 6x ratio |
 | Palette | off-black, warm white |
 | Grid | one responsive column |
 | Motion | feedback, 180ms linear |
@@ -783,6 +790,16 @@ REQUIRED_CANONICAL = {
     ],
     "S5": ["docs/policies/EVALUATION-RUBRICS.md"],
 }
+
+
+def delivered_section(packet_text: str, label: str) -> str:
+    match = re.search(
+        rf"(?ms)^===== BEGIN {re.escape(label)} \| SOURCE [^\n]*\n(.*?)^===== END {re.escape(label)} =====\s*$",
+        packet_text,
+    )
+    if not match:
+        raise JobError(f"packet has no delivered section for {label}")
+    return match.group(1)
 
 
 def packet_problems(packet_dir: Path) -> list[str]:
@@ -996,6 +1013,28 @@ def run_creative_job(inst: Installed, workspace: Path) -> dict:
     )
     require_success(result, "record-creative implementation-planning")
 
+    # A harmless addition to HANDOFF.md makes the recorded implementation-planning
+    # output stale. record-revision must re-record it with the new digest, and the
+    # check must fail before and pass after.
+    write_text(
+        project / "HANDOFF.md",
+        HANDOFF_MD + "\nFixture note added after the handoff was recorded.\n",
+    )
+    changed_check = inst.runtime_cmd("creative-check", "--project", str(project))
+    if changed_check.returncode == 0:
+        raise JobError("creative-check passed after HANDOFF.md changed\n" + changed_check.stdout)
+    if "artifact changed after evidence was recorded" not in changed_check.stdout:
+        raise JobError("creative-check did not report the stale handoff\n" + changed_check.stdout)
+    if "record-revision --file" not in changed_check.stdout:
+        raise JobError("stale evidence did not name record-revision\n" + changed_check.stdout)
+    revision = inst.runtime_cmd(
+        "record-revision", "--project", str(project), "--file", "HANDOFF.md",
+        "--reason", "Fixture: a harmless note line was added to the handoff.",
+    )
+    require_success(revision, "record-revision HANDOFF.md")
+    revised_check = inst.runtime_cmd("creative-check", "--project", str(project))
+    require_success(revised_check, "creative-check after record-revision")
+
     result = inst.runtime_cmd(
         "preflight", "--project", str(project),
         "--availability", "available", "--quota", "sufficient",
@@ -1080,6 +1119,54 @@ def run_creative_job(inst: Installed, workspace: Path) -> dict:
             ),
         )
 
+    # A hand edit to creative-evidence.json is caught through the run-folder seal:
+    # record-creative refuses, advance refuses without writing validation.json, and
+    # restoring the named byte copy lets the same advance succeed.
+    creative_path = project / ".ariadne" / "creative-evidence.json"
+    creative_original = creative_path.read_bytes()
+    creative_value = json.loads(creative_original.decode("utf-8"))
+    edited = False
+    for skill in creative_value.get("skills") or []:
+        for row in skill.get("history") or []:
+            record = row.get("output")
+            if isinstance(record, dict) and record.get("sha256"):
+                record["sha256"] = "0" * 64
+                edited = True
+                break
+        if edited:
+            break
+    if not edited:
+        raise JobError("fixture creative ledger recorded no output digest to hand-edit")
+    write_text(creative_path, json.dumps(creative_value, indent=2, sort_keys=True) + "\n")
+    refusal_events = workspace / "revision-refusal-events.json"
+    write_json(refusal_events, {
+        "events": [{
+            "type": "skill-activation", "skill": "social-strategy",
+            "explicit_request": "Fixture: must not be recorded while the ledger is hand-edited.",
+        }]
+    })
+    refused_record = inst.runtime_cmd(
+        "record-creative", "--project", str(project), "--input", str(refusal_events)
+    )
+    if refused_record.returncode == 0:
+        raise JobError("record-creative accepted evidence while creative-evidence.json was hand-edited")
+    if "changed outside Ariadne" not in refused_record.stdout:
+        raise JobError("record-creative did not name the hand edit\n" + refused_record.stdout)
+    validation_path = s4b_dir / "evidence" / "validation.json"
+    refused_advance = inst.runtime_cmd("advance", "--project", str(project))
+    if refused_advance.returncode == 0:
+        raise JobError("advance succeeded with a hand-edited creative-evidence.json")
+    if "changed outside Ariadne" not in refused_advance.stdout:
+        raise JobError("advance did not name the hand edit\n" + refused_advance.stdout)
+    if validation_path.exists():
+        raise JobError("advance wrote validation.json against a hand-edited ledger")
+    copy_match = re.search(r"Copy (.+?) back over it", refused_advance.stdout)
+    if copy_match is None or not Path(copy_match.group(1)).is_file():
+        raise JobError("advance did not name an existing seal copy\n" + refused_advance.stdout)
+    shutil.copyfile(Path(copy_match.group(1)), creative_path)
+    if creative_path.read_bytes() != creative_original:
+        raise JobError("restoring the named seal copy did not restore creative-evidence.json")
+
     result = inst.runtime_cmd(
         "advance", "--project", str(project),
         "--target", "http://127.0.0.1:3000",
@@ -1109,14 +1196,67 @@ def run_creative_job(inst: Installed, workspace: Path) -> dict:
     problems.extend(s3_after_restart_problems)
     if problems:
         raise JobError("creative packet problems: " + "; ".join(problems))
+
+    # Compact worker sheets: only the privacy rules section, and a compact text
+    # view of each ledger with no bookkeeping, paths, timestamps or history.
+    def bookkeeping_problems(body: str, label: str) -> list[str]:
+        lowered = body.lower()
+        found = []
+        if "sha256" in lowered:
+            found.append("sha256")
+        if str(project) in body or re.search(r"[A-Za-z]:[\\/]", body):
+            found.append("absolute path")
+        if "recorded_at" in lowered or re.search(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:", body):
+            found.append("timestamp")
+        if "history" in lowered:
+            found.append("history")
+        return [f"{label} compact view leaks {item}" for item in found]
+
+    for stage in ("S2", "S3"):
+        for path in stages[stage]:
+            text = (path / "packet.txt").read_text(encoding="utf-8")
+            privacy = delivered_section(text, "docs/policies/PRIVACY-POLICY.md")
+            if "## Rules a worker follows" not in privacy:
+                raise JobError(f"{stage}: delivered privacy policy omits the worker rules section")
+            if "## 1. The separation" in privacy or "## 2. Secrets" in privacy:
+                raise JobError(f"{stage}: delivered privacy policy is not limited to the worker rules")
+            evidence_body = delivered_section(text, ".ariadne/creative-evidence.json")
+            if "Depth:" not in evidence_body or "design-direction" not in evidence_body:
+                raise JobError(f"{stage}: compact creative evidence is missing depth or selected skills")
+            problems.extend(bookkeeping_problems(evidence_body, f"{stage} creative-evidence.json"))
+
+    s4b_text = (s4b_dir / "packet.txt").read_text(encoding="utf-8")
+    operations_body = delivered_section(s4b_text, ".ariadne/creative-operations.json")
+    for token in (
+        "design-thesis", "signature-moment", "fixed-typography",
+        "turns into a horizontal sound trace that follows the voice",
+        "along the edge of the narrow screen",
+        "record-operations", "never by hand",
+    ):
+        if token not in operations_body:
+            raise JobError(f"S4B compact creative-operations view omits: {token}")
+    problems.extend(bookkeeping_problems(operations_body, "S4B creative-operations.json"))
+
+    # Both finish checks must reach the S4B build sheet.
+    for token in ("FINISH CHECKS", "390 and 1440", "No decoration", "fixed or sticky bar", "QA.md"):
+        if token not in s4b_text:
+            raise JobError(f"S4B packet omits finish check token: {token}")
+    if problems:
+        raise JobError("creative compact sheet problems: " + "; ".join(problems))
+
     status_result = inst.runtime_cmd("status", "--project", str(project), "--json")
     if status_result.returncode != 0:
         raise JobError(f"status --json failed: {status_result.stdout}{status_result.stderr}")
     status_payload = json.loads(status_result.stdout)
     if status_payload.get("current_boundary") != "S5":
         raise JobError(f"status reports boundary {status_payload.get('current_boundary')!r}, not S5")
+    sizes = {
+        stage: (stages[stage][-1] / "packet.txt").stat().st_size
+        for stage in expected_stages
+    }
     return {
         "packets": {stage: len(paths) for stage, paths in stages.items()},
+        "bytes": sizes,
         "restart": {
             "rejected": s3_manifest_before.get("packet_id"),
             "child": restarted_s3_manifest.get("packet_id"),
@@ -1607,7 +1747,7 @@ def run_cases(inst: Installed) -> tuple[list[tuple[str, bool, str]], str]:
 
     def creative_case():
         detail = run_creative_job(inst, inst.workspace)
-        return f"stages {detail['packets']} restart {detail['restart']}"
+        return f"stages {detail['packets']} packet bytes {detail['bytes']} restart {detail['restart']}"
 
     def forwarded_case():
         project = inst.workspace / "creative-project"
