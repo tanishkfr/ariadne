@@ -1832,9 +1832,25 @@ def compact_creative_evidence(value: dict) -> str:
     lines.append("Selected skills:")
     if skills:
         for item in skills:
-            lines.append(f"- {item.get('name', '?')}: {item.get('state') or 'not recorded'}")
+            text = f"- {item.get('name', '?')}: {item.get('state') or 'not recorded'}"
+            if item.get("question"):
+                text += f" | answer: {item['question']}"
+            if item.get("expected_output"):
+                text += f" | output: {item['expected_output']}"
+            lines.append(text)
     else:
         lines.append("- none")
+    questions = [
+        item for item in (value.get("assessment") or {}).get("research_questions") or []
+        if isinstance(item, dict)
+    ]
+    if questions:
+        lines.append("Research questions:")
+        for item in questions:
+            lines.append(
+                f"- {item.get('id', '?')}{' (blocking)' if item.get('blocking') else ''}:"
+                f" {item.get('question', '')} | how: {item.get('strategy', '')}"
+            )
     lines.append("Capability plan:")
     plan = [item for item in value.get("capability_plan") or [] if isinstance(item, dict)]
     if plan:
@@ -1868,13 +1884,23 @@ def compact_creative_evidence(value: dict) -> str:
     references = [item for item in value.get("references") or [] if isinstance(item, dict)]
     if references:
         for item in references:
-            lines.append(
-                f"- {item.get('id', '?')} | source: {item.get('source', '') or 'not recorded'}"
+            text = (
+                f"- {item.get('id', '?')} ({item.get('state') or 'not recorded'})"
+                f" | source: {item.get('source', '') or 'not recorded'}"
                 f" | borrow: {item.get('borrow', '') or 'not recorded'}"
                 f" | reject: {item.get('reject', '') or 'not recorded'}"
             )
+            if item.get("mechanisms"):
+                text += " | mechanisms: " + "; ".join(str(entry) for entry in item["mechanisms"])
+            lines.append(text)
     else:
         lines.append("- none")
+    conflicts = [item for item in value.get("conflicts") or [] if isinstance(item, dict)]
+    if conflicts:
+        lines.append("Reference conflicts:")
+        for item in conflicts:
+            ids = ", ".join(str(entry) for entry in item.get("reference_ids") or [])
+            lines.append(f"- {ids}: {item.get('implication', '')}")
     lines.append("Resources:")
     resources = [item for item in value.get("resources") or [] if isinstance(item, dict)]
     if resources:
@@ -1884,6 +1910,9 @@ def compact_creative_evidence(value: dict) -> str:
                 f"{item.get('decision', '') or 'not recorded'} "
                 f"[{item.get('claim_status', '') or 'not recorded'}]"
                 f" — {item.get('provides', '') or 'no description'}"
+                f" | licence: {item.get('license', '') or 'not recorded'}"
+                f" | cost: {item.get('implementation_cost', '') or 'not recorded'}"
+                f" | compatibility: {item.get('compatibility', '') or 'not recorded'}"
             )
     else:
         lines.append("- none")

@@ -86,6 +86,10 @@ def self_test() -> int:
     compact_evidence = globals().get("compact_creative_evidence")
     creative_sample = {
         "research_depth": "standard",
+        "assessment": {"research_questions": [
+            {"id": "rq-1", "question": "Does the API exist?", "strategy": "read the docs", "blocking": True},
+        ]},
+        "conflicts": [{"reference_ids": ["ref-1", "ref-2"], "implication": "Pick one rhythm."}],
         "capability_plan": [{
             "id": "capability-1", "capability": "clipboard", "action": "native-platform",
             "candidates": ["Clipboard API"], "rejected": [{"id": "clip-lib", "reason": "extra dependency"}],
@@ -94,6 +98,7 @@ def self_test() -> int:
         "skills": [
             {
                 "name": "intake", "stage": "S1", "selected": True, "state": "completed",
+                "question": "Who is it for?", "expected_output": "PROJECT.md",
                 "history": [{
                     "state": "completed", "recorded_at": "2026-01-01T00:00:00+00:00",
                     "output": {"path": "/abs/project/PROJECT.md", "sha256": "a" * 64},
@@ -104,11 +109,13 @@ def self_test() -> int:
         "references": [{
             "id": "ref-1", "source": "https://example.test/ref", "state": "inspected",
             "borrow": "the grid rhythm", "reject": "the colour", "why_it_matters": "rhythm",
+            "mechanisms": ["a sticky index"],
             "evidence": {"path": "/abs/project/page.html", "sha256": "b" * 64},
         }],
         "resources": [{
             "id": "res-1", "name": "Platform observer", "category": "browser-api",
             "decision": "use", "claim_status": "SUPPORTED", "provides": "active section",
+            "license": "MIT", "implementation_cost": "small", "compatibility": "all browsers",
             "artifact": {"path": "/abs/project/RESEARCH.md", "sha256": "c" * 64},
         }],
         "decisions": [{
@@ -130,6 +137,13 @@ def self_test() -> int:
             "Depth: standard", "intake: completed", "capability-1", "native-platform",
             "https://example.test/ref", "the grid rhythm", "the colour",
             "Platform observer", "Use one line", "A speaking line makes sound visible.",
+        )),
+    )
+    case(
+        "compact creative evidence keeps what a worker decides with: question, mechanisms, conflicts, licence",
+        all(token in evidence_text for token in (
+            "Who is it for?", "Does the API exist?", "(blocking)", "a sticky index",
+            "Pick one rhythm.", "licence: MIT", "cost: small",
         )),
     )
     case(
