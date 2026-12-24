@@ -9,6 +9,22 @@ How this system has changed, and why.
 Write the lesson, not the client ([PRIVACY-POLICY.md](docs/policies/PRIVACY-POLICY.md)).
 
 ---
+## Unreleased (2.5)
+
+**Removed.** The bounded Decision Runtime and decision records: the `decide`,
+`decision-trace` and `decision-runtime` commands, and the decision functions of
+the Python API, including `create_decision_batch`, `record_decision` and
+`inspect_decision`. A 2.4 run state that holds decision records still opens and
+still reports them. Also removed: the verified-intelligence and design-specificity
+packages and the internal design notes.
+
+**Changed.**
+- `--help` shows the commands most people need; `--help-all` lists every command.
+- A task that changes nothing on screen gets a much shorter job sheet.
+- A declared `--intent` decides the kind of work, never the permission. A wish to
+  delete everything, to publish or to send stops for the person.
+- `python scripts/checks.py` is the everyday check; `--full` runs everything.
+
 ## 2.4.1 - 2026-12-24 - UNPUBLISHED CANDIDATE
 
 Fixes the installed 2.4.0 product without adding a dependency or changing the
