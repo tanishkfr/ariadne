@@ -160,8 +160,8 @@ MUTATIONS: list[dict] = [
         "id": "M18",
         "rule": "G1D bypassed by auto-approval",
         "target": MCP,
-        "before": '        "authority": "MCP cannot grant human approval, reviewer identity, or authorization_effect",',
-        "after": '        "authority": "MCP grants approval",',
+        "before": '        "authority": "MCP cannot grant human approval, reviewer identity, or authorization_effect',
+        "after": '        "authority": "MCP grants approval',
         "why": "auto-approval removes the principal creative interruption",
     },
     {
