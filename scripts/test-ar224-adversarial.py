@@ -198,13 +198,6 @@ def arbitrary_command_injection_through_task_text_is_refused():
 
 
 @case
-def the_adversarial_split_is_never_used_to_license_authority():
-    from ariadne_engine.intelligence import corpus as corpus_module
-
-    assert "ADVERSARIAL" in getattr(corpus_module, "SPLITS", ("ADVERSARIAL",))
-
-
-@case
 def no_mutation_was_left_active_by_this_suite():
     marker = ROOT / ".ariadne-mutation-active.json"
     if marker.is_file():

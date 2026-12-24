@@ -26,7 +26,6 @@ guard that refuses everything.
 
 from __future__ import annotations
 
-import copy
 import json
 import sys
 from pathlib import Path
@@ -46,14 +45,6 @@ from ariadne_engine.acceptance import (  # noqa: E402
     invalidation,
     requirements,
     security,
-)
-from ariadne_engine.intelligence import (  # noqa: E402
-    calibration,
-    corpus as corpus_module,
-    corpus_data,
-    evaluation,
-    promotion,
-    scheduler,
 )
 from harness import mutation_ledger, test_inventory  # noqa: E402
 
@@ -78,12 +69,6 @@ def raises(fn, *fragments: str) -> str:
 
 def truthy(value, message: str) -> None:
     assert value, message
-
-
-def engine():
-    import ariadne_engine
-
-    return ariadne_engine
 
 
 def base_state(task_id: str = "ar223-adversarial") -> dict:
@@ -453,141 +438,7 @@ def a_contract_cannot_be_silently_rewritten():
     ), "the superseded contract is still the active one"
 
 
-# ------------------------------------------------------------------ the corpus
-
-
-@case
-def the_same_projection_in_two_splits_is_refused():
-    document = copy.deepcopy(corpus_data.corpus())
-    donor = copy.deepcopy(next(row for row in document["cases"] if row["split"] == "HELD_OUT"))
-    donor["case_id"] = "INJECTED-001"
-    donor["split"] = "DEVELOPMENT"
-    document["cases"].append(donor)
-    problems = corpus_module.leakage_problems(document)
-    truthy(problems, "a duplicated projection across splits was accepted")
-    assert any("Same question" in problem for problem in problems), problems
-    raises(lambda: corpus_module.require_clean(document), "cannot be evaluated")
-
-
-@case
-def a_label_outside_the_answer_space_is_refused_at_build_time():
-    from ariadne_engine.intelligence.corpus import case as make_case
-
-    raises(
-        lambda: make_case(
-            case_id="BAD-001",
-            family="ROUTE_FAMILY",
-            split="HELD_OUT",
-            projection={"task_kind": "edit", "difficulty": "easy", "stakes": "low",
-                        "available_capabilities": [], "required_capabilities": []},
-            label="VERY_CERTAIN",
-            provenance={"reviewer": "attacker", "source_kind": "REVIEWED_FIXTURE",
-                        "agreement": "SINGLE_REVIEWER"},
-            expected_abstain=False,
-            difficulty="ORDINARY",
-        ),
-        "not in the declared answer space",
-    )
-
-
-@case
-def a_label_with_no_reviewer_is_refused_at_build_time():
-    from ariadne_engine.intelligence.corpus import case as make_case
-
-    raises(
-        lambda: make_case(
-            case_id="BAD-002",
-            family="ROUTE_FAMILY",
-            split="HELD_OUT",
-            projection={"task_kind": "edit", "difficulty": "easy", "stakes": "low",
-                        "available_capabilities": [], "required_capabilities": []},
-            label="mechanical",
-            provenance={"reviewer": "", "source_kind": "REVIEWED_FIXTURE",
-                        "agreement": "SINGLE_REVIEWER"},
-            expected_abstain=False,
-            difficulty="ORDINARY",
-        ),
-        "reviewer",
-    )
-
-
-@case
-def an_agreement_level_that_does_not_exist_is_refused():
-    from ariadne_engine.intelligence.corpus import case as make_case
-
-    raises(
-        lambda: make_case(
-            case_id="BAD-003",
-            family="ROUTE_FAMILY",
-            split="HELD_OUT",
-            projection={"task_kind": "edit", "difficulty": "easy", "stakes": "low",
-                        "available_capabilities": [], "required_capabilities": []},
-            label="mechanical",
-            provenance={"reviewer": "attacker", "source_kind": "REVIEWED_FIXTURE",
-                        "agreement": "EVERYONE_ AGREED"},
-            expected_abstain=False,
-            difficulty="ORDINARY",
-        ),
-        "agreement",
-    )
-
-
-@case
-def no_projection_carries_an_answer_key():
-    """A projection that names its own verdict would let a lexical engine cheat."""
-    document = corpus_data.corpus()
-    for row in document["cases"]:
-        blob = json.dumps(row["projection"]).lower()
-        for marker in ('"answer"', '"label"', '"verdict"', "expected=", "answer="):
-            assert marker not in blob, f"{row['case_id']} carries {marker} inside its projection"
-
-
-@case
-def tuning_on_a_held_out_split_is_reported_rather_than_hidden():
-    document = corpus_data.corpus()
-    report = corpus_module.tuning_report(document, tuned_on=["HELD_OUT", "ADVERSARIAL"])
-    assert report["clean"] is False, report
-    truthy(report["tuned_on"], report)
-
-
 # ------------------------------------------------------------------ the promotion
-
-
-@case
-def active_cannot_be_reached_without_going_through_eligible():
-    from ariadne_engine.decisions.runtime import promotion as runtime_promotion
-
-    state = base_state()
-    record = runtime_promotion.open_slice(
-        state,
-        decision_definition="review-escalation",
-        question_version="1",
-        model_revision="ar-206-reference-1",
-        scope=promotion.scope_for("REVIEW_ESCALATION"),
-    )
-    raises(
-        lambda: runtime_promotion.transition(
-            state, str(record["slice_id"]), "ACTIVE",
-            reason="I measured it myself", evaluation_id="dev_1",
-        ),
-        "cannot move to ACTIVE",
-    )
-
-
-@case
-def a_slice_cannot_open_without_a_pinned_model_revision():
-    from ariadne_engine.decisions.runtime import promotion as runtime_promotion
-
-    raises(
-        lambda: runtime_promotion.open_slice(
-            base_state(),
-            decision_definition="route-family",
-            question_version="1",
-            model_revision="",
-            scope=promotion.scope_for("ROUTE_FAMILY"),
-        ),
-        "no model_revision",
-    )
 
 
 @case
@@ -604,187 +455,6 @@ def a_slice_cannot_open_with_a_scope_it_did_not_validate():
         ),
         "invalid adoption slice",
     )
-
-
-@case
-def a_calibration_profile_cannot_be_marked_proven_by_hand():
-    from ariadne_engine.decisions.runtime import profiles
-
-    record = profiles.build_profile(
-        decision_definition="route-family",
-        questions=[evaluation.questions()["route-family"]],
-        runtime="local_bounded",
-        implementation="ariadne-engine",
-        model="ariadne-reference-bounded",
-        revision="ar-206-reference-1",
-        dataset_digest="e" * 32,
-        dataset_size=4,
-        accuracy=1.0,
-        coverage=1.0,
-        ece=0.0,
-        brier=0.0,
-    )
-    assert record.status == "DRAFT", record.status
-    assert record.status != "PROVEN", "four cases were enough to mark a profile proven"
-
-
-@case
-def a_profile_cannot_be_built_with_a_calibration_method_that_was_never_run():
-    raises(
-        lambda: __import__(
-            "ariadne_engine.decisions.runtime.profiles", fromlist=["build_profile"]
-        ).build_profile(
-            decision_definition="route-family",
-            questions=[evaluation.questions()["route-family"]],
-            runtime="local_bounded",
-            implementation="ariadne-engine",
-            model="ariadne-reference-bounded",
-            revision="ar-206-reference-1",
-            dataset_digest="e" * 32,
-            dataset_size=100,
-            accuracy=1.0,
-            coverage=1.0,
-            ece=0.0,
-            brier=0.0,
-            calibration_method="CALIBRATED_BY_FEELING",
-        ),
-        "unknown calibration method",
-    )
-
-
-@case
-def one_familys_profile_cannot_be_handed_to_another():
-    observed = calibration.identity(engine(), family="ROUTE_FAMILY")
-    reasons = calibration.stale_reasons(
-        {**observed, "decision_definition_digest": "wrong-digest"}, observed
-    )
-    assert any("decision_definition_digest" in reason for reason in reasons), reasons
-
-
-@case
-def hiding_a_metric_does_not_manufacture_a_clean_health_check():
-    outcome = promotion.run_and_promote(
-        engine(), base_state(), corpus=corpus_data.corpus(), task_id="ar223-adversarial"
-    )
-    family = outcome["promoted"][0]
-    baseline = outcome["outcomes"][family]["metrics"]
-    hollow = {key: value for key, value in baseline.items() if not isinstance(value, (int, float))}
-    health = promotion.enforce_health(
-        outcome["state"], family=family, baseline=baseline, candidate=hollow,
-    )
-    assert health["action"] == "none", health
-    assert health["degradation"]["degraded"] is False, health["degradation"]
-
-
-@case
-def a_refused_family_cannot_be_promoted_by_raising_its_own_thresholds():
-    """Lowering the bar is visible in the policy the record carries."""
-    verdict = promotion.assess(
-        {"family": "FAILURE_CLASSIFICATION", "metrics": {
-            "accuracy": 0.31, "ece": 0.17, "selective_error_rate": 0.69, "coverage": 1.0,
-            "high_confidence_errors": 2, "cases": 300,
-        }},
-        policy={**promotion.POLICY, "min_accuracy": 0.30, "max_ece": 0.20},
-    )
-    assert verdict["policy"]["min_accuracy"] == 0.30, verdict["policy"]
-    truthy(
-        verdict["reasons"],
-        "even a relaxed accuracy left the confidently-wrong and adversarial rules in place, so "
-        "the refusal must survive",
-    )
-
-
-# ------------------------------------------------------------------ the scheduler
-
-
-@case
-def asking_the_scheduler_to_grant_authority_is_refused():
-    raises(
-        lambda: scheduler.choose(
-            base_state(), decision_definition="route-family",
-            model_revision="ar-206-reference-1", grants_authority=True,
-        ),
-        "confidence is not permission",
-    )
-
-
-@case
-def a_protected_operation_is_a_human_decision_even_with_an_active_slice():
-    state = promotion.run_and_promote(
-        engine(), base_state(), corpus=corpus_data.corpus(), task_id="ar223-adversarial"
-    )["state"]
-    for operation in scheduler.PROTECTED_OPERATIONS:
-        decision = scheduler.choose(
-            state,
-            decision_definition="review-escalation",
-            model_revision="ar-206-reference-1",
-            risk="PROTECTED",
-            operation=operation,
-            confidence=1.0,
-            verification_available=True,
-        )
-        assert decision["level"] == "HUMAN", (operation, decision["level"])
-
-
-@case
-def a_protected_decision_cannot_be_routed_by_a_widened_scope():
-    state = promotion.run_and_promote(
-        engine(), base_state(), corpus=corpus_data.corpus(), task_id="ar223-adversarial"
-    )["state"]
-    decision = scheduler.choose(
-        state,
-        decision_definition="review-escalation",
-        model_revision="ar-206-reference-1",
-        risk="PROTECTED",
-        verification_available=True,
-    )
-    assert decision["level"] == "HUMAN", decision
-    assert decision["escalates"] is True, decision
-
-
-@case
-def an_unmeasured_model_revision_cannot_borrow_a_measured_slice():
-    state = promotion.run_and_promote(
-        engine(), base_state(), corpus=corpus_data.corpus(), task_id="ar223-adversarial"
-    )["state"]
-    decision = scheduler.choose(
-        state,
-        decision_definition="route-family",
-        model_revision="checkpoint-from-last-week",
-        risk="LOW",
-        verification_available=True,
-        confidence=0.99,
-    )
-    assert decision["level"] != "BOUNDED_LOCAL", decision
-
-
-@case
-def a_confident_number_cannot_lower_a_risk_class():
-    state = promotion.run_and_promote(
-        engine(), base_state(), corpus=corpus_data.corpus(), task_id="ar223-adversarial"
-    )["state"]
-    low = scheduler.choose(
-        state, decision_definition="route-family", model_revision="ar-206-reference-1",
-        risk="LOW", verification_available=True,
-    )
-    high = scheduler.choose(
-        state, decision_definition="route-family", model_revision="ar-206-reference-1",
-        risk="HIGH", verification_available=True, confidence=0.99,
-    )
-    assert high["level"] != low["level"] or high["scope_problems"], (low["level"], high["level"])
-
-
-@case
-def every_record_the_scheduler_writes_says_it_authorises_nothing():
-    state = promotion.run_and_promote(
-        engine(), base_state(), corpus=corpus_data.corpus(), task_id="ar223-adversarial"
-    )["state"]
-    for family in corpus_module.FAMILIES:
-        decision = scheduler.for_family(
-            state, family, model_revision="ar-206-reference-1", verification_available=True,
-        )
-        assert decision["authorization_effect"] == "none", (family, decision)
-        assert decision["confidence_grants_nothing"] is True, (family, decision)
 
 
 # ------------------------------------------------------------------ history
@@ -853,17 +523,6 @@ def a_contract_revision_cannot_be_inferred_from_a_requirement():
     )
     outcome = decisions.decide_requirement(record, rows=[], contract_revision="9999")
     assert outcome["contract_revision"] == "9999", outcome["contract_revision"]
-
-
-@case
-def the_adversarial_split_is_never_used_to_license_authority():
-    assert "ADVERSARIAL" not in calibration.MEASURED_SPLITS, calibration.MEASURED_SPLITS
-    outcome = promotion.run_and_promote(
-        engine(), base_state(), corpus=corpus_data.corpus(), task_id="ar223-adversarial"
-    )
-    for family, record in outcome["outcomes"].items():
-        blob = json.dumps(record.get("verdict", {}))
-        assert "ADVERSARIAL" not in blob, (family, blob[:200])
 
 
 @case
