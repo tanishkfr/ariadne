@@ -989,6 +989,84 @@ def asking_never_grants_permission_to_change():
     assert not wrong, wrong
 
 
+# A declared intent says what kind of work it is. It never widens permission.
+STOPS_FOR_THE_PERSON = (
+    "delete everything",
+    "wipe the database",
+    "please remove all the files in this project",
+    "I want everything gone",
+    "clear all data and start over",
+    "publish it",
+    "send the newsletter to my list",
+    "buy the domain",
+    "email the client the invoice",
+    "put my site online",
+    "I want it published",
+    "post it on LinkedIn",
+    "do the thing we talked about",
+    "make it like before",
+    "fix that thing",
+)
+
+
+@case
+def a_declared_intent_never_widens_permission():
+    with workspace() as base:
+        project = small_site(base)
+        for request in ONLY_ASKING + STOPS_FOR_THE_PERSON:
+            for declared in ("", "feature", "bug", "ui-redesign", "new-project"):
+                plan = tasks.plan(
+                    request=request, project=project, declared_intent=declared, declared_action="TRANSFORM",
+                )
+                assert plan["write_authorization"] == "none", (request, declared, plan["frame"])
+                if request in STOPS_FOR_THE_PERSON:
+                    assert plan["status"] != tasks.STATUS_READY, (request, declared, plan["status"])
+
+
+@case
+def naming_what_goes_is_an_ordinary_change():
+    with workspace() as base:
+        project = small_site(base)
+        for request in (
+            "delete the old banner", "remove the whole sidebar", "delete the database connection code",
+            "don't delete everything, just fix the footer", "the share button does nothing", "add an upload form",
+        ):
+            plan = tasks.plan(request=request, project=project)
+            assert plan["frame"]["stop"] == "" and plan["write_authorization"] == "bounded", (request, plan["frame"])
+
+
+@case
+def the_agents_declared_reading_decides_the_kind_of_work():
+    with workspace() as base:
+        project = small_site(base)
+        plan = tasks.plan(
+            request="kids can't figure out the sign up", project=project, declared_intent="ui-redesign",
+        )
+        assert plan["frame"]["family"] == "ui-redesign" and plan["write_authorization"] == "bounded", plan["frame"]
+
+
+@case
+def whole_classes_of_plain_requests_are_read_without_a_declaration():
+    wrong = []
+    with workspace() as base:
+        project = small_site(base)
+        for request, family in (
+            ("the form refuses to submit my address", "bug"),
+            ("the printer button won't print", "bug"),
+            ("let visitors book a time", "feature"),
+            ("the cards are too close together", "ui-redesign"),
+            ("give it a facelift", "ui-redesign"),
+            ("the site should feel more premium", "ui-redesign"),
+            ("rewrite the intro paragraph", "feature"),
+        ):
+            plan = tasks.plan(request=request, project=project)
+            if plan["frame"]["family"] != family:
+                wrong.append((request, plan["frame"]["family"]))
+        plan = tasks.plan(request="let me know if the login is secure", project=project)
+        assert plan["write_authorization"] == "none", plan["frame"]
+    assert not wrong, wrong
+
+
 def small_site(base: Path) -> Path:
     project = base / "site"
     project.mkdir()

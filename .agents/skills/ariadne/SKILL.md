@@ -77,10 +77,28 @@ instead of editing runtime files.
 Interpret first, then act:
 
 1. If a run already records this project, resume it as in the section below.
-2. Otherwise run `python <root>/scripts/ariadne.py task-plan --project <project>
-   --request "<the user's words>"` before starting anything. It writes nothing,
-   and it returns the interpretation frame, the workflow family, the execution
-   path, the selected native skills, and the gates ahead.
+2. Otherwise read the person's words yourself, decide what kind of work they
+   ask for, and run `python <root>/scripts/ariadne.py task-plan --project
+   <project> --request "<their words, unchanged>" --intent <kind>` before
+   starting anything. It writes nothing, and it returns the interpretation
+   frame, the workflow family, the execution path, the selected native skills,
+   and the gates ahead. Kinds:
+
+   | Kind | The person wants |
+   |---|---|
+   | `bug` | something broken, wrong or refusing to work to be fixed |
+   | `performance` | something slow to be faster |
+   | `feature` | a new ability, or a plain change to text or content |
+   | `ui-redesign` | the look or feel of something that exists to change |
+   | `refactor` | code tidied without changing what it does |
+   | `new-project` | a new piece of work: a site, app, game, video, post |
+   | `audit` | a judgement: is this good, safe, ready |
+   | `research` | an explanation or an answer |
+   | `verification` | to know whether something actually works |
+   | `continue-project` | to carry on earlier recorded work |
+
+   Always declare the kind when you can tell. If you cannot, leave `--intent`
+   out and ask the one question the plan returns.
 3. Follow the plan's `Next` line:
    - **task** — run `ariadne.py task-start` with the same request, plus
      `--scope <path>` for every permitted file, directory, or narrow glob and
@@ -123,11 +141,14 @@ Interpret first, then act:
 4. A settled follow-up request against a project Ariadne already records
    attaches as a new bounded task inside that history: `task-start` does this
    without a second run, and refuses while an attempt is still open or while the
-   creative workflow is mid-flight. Only pass `--intent`, `--action`, or
-   `--object` when you have actually
-   interpreted the user's words; declarations are recorded as user-declared and
-   outrank the token evidence. Never pass them to force a workflow the request
-   does not support.
+   creative workflow is mid-flight. `--intent`, `--action` and
+   `--object` say what you understood; they are recorded as user-declared and
+   decide the kind of work. They never widen permission: a question stays
+   read-only, and an order to delete or wipe work, to publish, send or buy
+   something, or to repeat an earlier talk stops for the person whatever you
+   declare. When the plan stops for one of these, ask its question and re-run
+   with the person's answer as the request. Never reword a request to get past
+   a stop.
 
 Task boundaries keep every existing rule: dependencies still stop at G2, work
 that leaves the machine still stops at G4, and acceptance remains the human G3

@@ -278,8 +278,12 @@ def interpret(
     Returns a frame record with the action, object, family, evidence for each
     choice, confidence, and the exact unresolved slots. A caller that has already
     interpreted the request (the assistant reading the human's words) passes the
-    slots it resolved; the frame records them as user-declared, which is an
-    authority this module honours rather than second-guesses.
+    slots it resolved; the frame records them as user-declared and they decide
+    what kind of work this is.
+
+    A declaration never decides permission beyond the words: a question stays
+    read-only, and an order to wipe work, send something out, or repeat an
+    earlier talk stops for the person whatever was declared.
     """
     evidence = dict(project_evidence or {})
     text = str(request or "")
@@ -356,14 +360,14 @@ def interpret(
     if OVERLAP_RESOLUTIONS.get(pair) == family:
         resolution_note, candidates = OVERLAP_REASONS[pair], [family]
     # A question, or "do not change anything", is read-only whatever else was
-    # found. A declared write action is the caller's own reading and outranks it.
-    asks_only = bool(sentence["read_only"]) and str(declared_action or "").upper() in ("", "ANALYZE")
-    if asks_only and not declared_action:
+    # found or declared.
+    asks_only = bool(sentence["read_only"])
+    if asks_only:
         action, action_source = "ANALYZE", "rule-derived (" + sentence["reason"] + ")"
     if object_kind == "unresolved" and not evidence.get("empty", True):
         object_value, object_source, object_kind = "the existing project", "runtime-observed", "technical"
 
-    if family == "new-project":
+    if family == "new-project" and not declared_intent:
         explicit_new = _matches(FAMILY_EVIDENCE["new-project"], text)
         if explicit_new:
             resolution_note = resolution_note or (
@@ -386,7 +390,26 @@ def interpret(
         family in ("new-project",) and object_kind == "creative"
     )
     unresolved: list[dict] = []
-    if not family:
+    stop = ""
+    if sentence["destructive"] and not read_only:
+        stop = "destructive"
+        unresolved.append({
+            "slot": "destructive",
+            "question": (
+                "This would delete or wipe work, and it may not be possible to undo. Which exact files or "
+                "parts should go? (Suggested: change nothing yet.)"
+            ),
+            "suggested": "change nothing yet",
+            "why": "removing work needs the person to name what goes",
+        })
+    elif sentence["earlier"]:
+        stop = "earlier-talk"
+        unresolved.append({
+            "slot": "earlier",
+            "question": "Which earlier thing do you mean? Say what should happen, in a sentence.",
+            "why": "the request points at a talk it does not carry",
+        })
+    if not family and not stop:
         if sentence["conflict"]:
             question = f"That is two jobs ({' and '.join(sentence['conflict'])}). Which should I do first?"
             suggested = f"the {sentence['conflict'][0]} one"
@@ -430,6 +453,7 @@ def interpret(
         "family_source": family_source,
         "read_only": bool(read_only),
         "design_obligation": bool(design_obligation),
+        "stop": stop,
         "write_requested": bool(write_hits or sentence["commands"]) and not read_only,
         "deploy_requested": bool(deploy_hits),
         "candidates": candidates,
@@ -458,7 +482,7 @@ def _workflow_for(
     """Choose the workflow family from the interpreted frame and real state."""
     family = str(frame.get("family", ""))
     runs = [str(item) for item in run_roots if str(item)]
-    if not family:
+    if not family or frame.get("stop"):
         return {"family": WORKFLOW_UNRESOLVED, "reason": "the interpretation is unresolved", "resume": {}}
     if family == "continue-project":
         if runs:
@@ -472,7 +496,7 @@ def _workflow_for(
             "reason": "the request continues a project, but no run records this project",
             "resume": {},
         }
-    if frame.get("read_only") and family != "audit" and family not in PROJECT_FAMILIES:
+    if frame.get("read_only") and family != "audit":
         return {"family": WORKFLOW_TASK, "reason": "a question is looked into, not acted on", "resume": {}}
     if family in PROJECT_FAMILIES and runs:
         return {
@@ -872,7 +896,9 @@ def plan(
             raise TaskPlanError("the execution path lost required verification: " + "; ".join(path_problems))
 
     write_authorization = (
-        "none" if frame["read_only"] or workflow["family"] == WORKFLOW_UNRESOLVED else "bounded"
+        "none"
+        if frame["read_only"] or frame["deploy_requested"] or workflow["family"] == WORKFLOW_UNRESOLVED
+        else "bounded"
     )
     host = skills.host_capabilities(declared_capabilities)
     selection = skills.select_skills(

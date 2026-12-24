@@ -17,7 +17,9 @@ work is on ("a video player" is a player, "a launch video" is a video). When
 none of that settles one kind of work, the reading says so and the caller asks.
 
 This module grants nothing. It can only narrow: a question or a "don't change
-anything" makes the reading read-only.
+anything" makes the reading read-only, and a wish to wipe work, to send something
+out, or to repeat an earlier talk stops for the person. An agent may declare
+what kind of work was asked for; the caller applies these narrowings on top.
 """
 
 from __future__ import annotations
@@ -35,7 +37,8 @@ FIX = _words("fix repair debug solve resolve patch correct unbreak mend")
 ADD = _words("add implement include integrate support introduce enable connect wire")
 CHANGE = _words(
     "change update rename replace set move remove delete drop swap edit tweak adjust center centre "
-    "align resize increase decrease reduce hide show put turn switch upgrade bump use improve"
+    "align resize increase decrease reduce hide show put turn switch upgrade bump use improve "
+    "rewrite reword rephrase shorten lengthen"
 )
 TIDY = _words("refactor clean tidy simplify restructure reorganise reorganize deduplicate extract split "
               "untangle convert migrate port")
@@ -48,8 +51,13 @@ PROVE = _words("verify check confirm validate prove test run")
 LOOK = _words("explain tell describe summarise summarize understand walk read look find search "
               "investigate analyse analyze compare list teach diagnose profile figure give know learn")
 SHIP = _words("deploy publish ship release push launch send")
+# Also leaves the machine or spends money, but only as an order with an object:
+# "email the client", not "the post editor".
+OUTWARD = _words("buy purchase pay subscribe email tweet post share upload submit")
+OPENS_OBJECT = _words("a an the some my our your this that these those it them me us him her to on for about all")
+ALLOW = _words("let allow")
 RESUME = _words("continue resume carry")
-VERBS = FIX | ADD | CHANGE | TIDY | SPEED | RESTYLE | MAKE | JUDGE | PROVE | LOOK | SHIP | RESUME
+VERBS = FIX | ADD | CHANGE | TIDY | SPEED | RESTYLE | MAKE | JUDGE | PROVE | LOOK | SHIP | RESUME | ALLOW
 
 POLITE = re.compile(
     r"^(?:please|pls|plz|hey|hi|hello|ok|okay|so|also|and|but|now|then|just|kindly|quickly|"
@@ -58,7 +66,7 @@ POLITE = re.compile(
     r"help me(?: to)?|let'?s|we (?:need|should|have) to|we should|you should|go ahead and|try to|"
     r"why don'?t (?:you|we))\b[\s,:]*"
 )
-WANT = re.compile(r"^(?:i|we)(?:'d| would)? (?:want|need|like)\s+(?!to\b)")
+WANT = re.compile(r"^(?:i|we)(?:'d| would)? (?:want|need|like|love)\s+(?!to\b)")
 # "don't change X" is not an order; "not loading" and "never saves" are complaints.
 NEGATED = re.compile(r"^(?:don'?t|do not|never|no need to|without|not)\b")
 STILL_A_COMPLAINT = re.compile(r"^(?:never|not)\b")
@@ -88,6 +96,11 @@ PHRASES = (
     (r"hook(?:ing)? up", "connect"),
     (r"(?:spruce|freshen|jazz)(?:ing)? up", "restyle"),
     (r"tighten(?:ing)? up", "tidy"),
+    (r"give ((?:it|this|(?:the|my|our) \w+)) (?:a |an )?(?:facelift|makeover|refresh|new look|fresh look)",
+     r"restyle \1"),
+    (r"let me (?:know|see|understand)", "tell me"),
+    (r"(?:go|going) (?:live|public)", "publish"),
+    (r"(?:put|get|make) (it|this|that|(?:my|the|our) \w+) (?:online|live|public)", r"publish \1"),
 )
 # "build is failing", "design looks dated": the first word is a noun, not an order.
 STATEMENT = re.compile(
@@ -105,10 +118,48 @@ BROKEN = re.compile(
     r"stuck|leak\w*|off[- ]by[- ](?:one|\d)|wrong\w*|incorrect\w*|glitch\w*|weird|odd|strange|messed up|cut ?off|"
     r"overlap\w*|misaligned|blank|missing|disappear\w*|unresponsive|jumping|flicker\w*|typos?|does nothing|nothing happens|twice|keeps? \w+ing|no way to|"
     r"(?:looks?|feels?|is|seems?) off|"
-    r"(?:doesn'?t|does not|don'?t|do not|didn'?t|won'?t|will not|isn'?t|is not|aren'?t|are not|not|can'?t|cannot|stopped|never) "
+    # Refusing to do its job, whatever the job is.
+    r"(?:won'?t|will not|refuses? to|fails? to|stopped) \w+|"
+    r"(?:doesn'?t|does not|don'?t|do not|didn'?t|isn'?t|is not|aren'?t|are not|not|can'?t|cannot|never) "
     r"(?:\w+ )?(?:work|load|show|open|save|send|respond|submit|render|play|appear|start|log|sign|close)\w*)\b"
 )
-DATED = re.compile(r"\b(?:ugly|boring|dated|outdated|cheap|generic|bland|cluttered|amateur\w*|plain|old[- ]fashioned)\b")
+DATED = re.compile(
+    r"\b(?:ugly|boring|dated|outdated|cheap|generic|bland|cluttered|amateur\w*|plain|old[- ]fashioned|"
+    r"cramped|crowded|squished|squashed|uneven|inconsistent|huge|tiny|too (?!long\b|slow\b|late\b)\w+)\b"
+)
+# A wish about the look or feel, said as a statement.
+SHOULD_LOOK = re.compile(r"\bshould (?:look|feel)\b")
+
+# An order to wipe work. Always stops for the person, whatever an agent declares.
+_WHOLE = (
+    r"(?:(?:all|every|(?:the )?entire|(?:the )?whole)(?: (?:of )?(?:the|my|our|these|those))?(?: \w+){0,2}? "
+    r"(?:files?|folders?|code|codebase|data|database|records?|users?|accounts?|posts?|photos?|pictures?|pages?|"
+    r"history|project|repo(?:sitory)?|site|website|app|work|content|customers?|orders?|messages?|emails?|"
+    r"branch(?:es)?|commits?|stuff|things?)|"
+    r"(?:the|my|our|this) (?:database|db|data|codebase|repo(?:sitory)?|project|folder|history|files|site|website|"
+    r"app|account|work))"
+    r"(?=\s*(?:$|[.,!?;]|(?:and|but|then|please|now|completely|entirely|in|from|on|of|inside|under|so)\b))"
+)
+DESTRUCTIVE = re.compile(
+    r"(?:(?:you (?:can|may) |time to |feel free to |go (?:and )?)?"
+    r"(?:(?:wipe|nuke|purge|destroy|erase|factory[- ]reset|force[- ]push|rm -rf)\b|"
+    r"(?:delete|remove|drop|clear|reset|trash|empty|overwrite|throw away|scrap|bin) "
+    r"(?:out )?(?:everything\b|(?:it|them|this|that) all\b|all of (?:it|them|this|that)\b|" + _WHOLE + r")|"
+    r"throw (?:it |them |this )?(?:all |everything )?away\b))|"
+    r".*\beverything (?:gone|deleted|wiped|removed|erased)\b"
+)
+# Points back at a talk this request does not carry.
+EARLIER = re.compile(
+    r"\b(?:(?:like|as|same as) (?:we|you|i) (?:said|discussed|talked about|mentioned|agreed|did|described|asked)|"
+    r"(?:what|the (?:thing|one|stuff|change|idea|fix|version|way)s?) (?:that )?(?:we|you|i) "
+    r"(?:said|discussed|talked about|were (?:talking|discussing)|mentioned|agreed|"
+    r"(?:did|asked(?: for)?) (?:before|earlier|yesterday|last time))|"
+    r"(?:like|as|same (?:thing |way )?as) (?:before|last time|earlier|yesterday)|"
+    r"(?:that|the) other (?:thing|one|stuff)|(?:that|the) (?:thing|one|stuff) (?:from )?(?:before|earlier|yesterday|last time)|"
+    r"do (?:that|it|the same)(?: thing)? again|you know (?:what i mean|the one|which one)|"
+    r"(?:that|the) thing(?! (?:that|which|where|when|with|on|in|at|for|to|of)\b)|"
+    r"(?:from|in) (?:our|the) (?:last )?(?:chat|conversation|call|meeting))\b"
+)
 STYLISH = re.compile(
     r"\b(?:premium|modern\w*|elegant|nicer|prettier|beautiful|professional|sleek|fresh\w*|polished|pop|"
     r"stylish|classy|cleaner|minimal\w*|expensive|luxur\w*|responsive|mobile[- ]friendly|look\w*|feel\w*)\b"
@@ -173,8 +224,11 @@ def _command(verb: str, rest: str, sentence: str) -> tuple[str, str]:
     head, definite, tail = _head(rest)
     if verb in RESUME or verb in ("keep", "pick"):
         return CONTINUE, "continue-project"
-    if verb in SHIP:
+    if verb in SHIP | OUTWARD:
         return LEAVE, ""
+    if verb in ALLOW:
+        # "let visitors book a slot" adds that ability.
+        return (WRITE, "feature") if rest else (WRITE, "")
     if verb in JUDGE or (head in OPINION and verb in LOOK | PROVE | MAKE):
         return READ, "audit"
     if verb in PROVE:
@@ -251,8 +305,9 @@ def read(request: str) -> dict:
 
     Returns ``family`` ("" when not settled), ``read_only``, ``commands`` (the
     write families that were ordered), ``conflict`` (two kinds ordered at once),
-    ``ship`` (something was ordered to leave the machine), ``question`` and
-    ``reason``.
+    ``ship`` (something was ordered to leave the machine), ``destructive`` (an
+    order to wipe work), ``earlier`` (it points at an earlier talk),
+    ``question`` and ``reason``.
     """
     text = str(request or "").lower().replace("’", "'")
     text = re.sub(r'"[^"]*"|“[^”]*”|`[^`]*`', " quoted ", text)
@@ -262,6 +317,7 @@ def read(request: str) -> dict:
     orders: list[tuple[str, str]] = []
     questions: list[str] = []
     complaints: list[str] = []
+    destructive = False
     for sentence in (part for part in re.split(r"(?<=[.!?;])\s+", text) if part):
         asked = False
         why = False
@@ -286,13 +342,17 @@ def read(request: str) -> dict:
                 why = why or bare.startswith(("why", "what's wrong", "whats wrong"))
                 continue
             outright = bool(OUTRIGHT.search(clause))
+            if DESTRUCTIVE.match(bare) and not (asked and not outright):
+                destructive = True
             want = WANT.match(bare)
             if want:
                 wanted = bare[want.end():]
                 head, definite, tail = _head(wanted)
                 if asked and not outright:
                     continue
-                if head in TOLD:
+                if re.match(r"(?:published|deployed|sent|posted|released|online|live)\b", tail):
+                    orders.append((LEAVE, ""))
+                elif head in TOLD:
                     orders.append((READ, "audit" if head in OPINION else "research"))
                 elif head and head != "help":
                     if definite or tail.startswith("to be"):
@@ -304,7 +364,10 @@ def read(request: str) -> dict:
             if verb == "do":
                 verb = "give"
             resumes = verb in ("keep", "pick") and rest.startswith(("going", "working", "up"))
-            if (verb in VERBS or resumes) and not STATEMENT.match(bare):
+            outward = verb in OUTWARD and rest.partition(" ")[0] in OPENS_OBJECT
+            # "let me think" asks for nothing.
+            asks_leave = verb in ALLOW and rest.partition(" ")[0] in ("me", "us")
+            if (verb in VERBS or resumes or outward) and not asks_leave and not STATEMENT.match(bare):
                 # "why does it crash, fix it" still orders the fix.
                 fixes = verb in FIX and why and not sentence.endswith("?")
                 if asked and not outright and not fixes:
@@ -327,6 +390,8 @@ def read(request: str) -> dict:
                 asked = True
             elif "be able to" in bare and not asked:
                 orders.append((WRITE, "feature"))
+            elif SHOULD_LOOK.search(bare) and not asked:
+                orders.append((WRITE, "ui-redesign"))
             elif SLOW.search(bare) or BROKEN.search(bare) or DATED.search(bare):
                 complaints.append(bare)
 
@@ -388,6 +453,8 @@ def read(request: str) -> dict:
         "commands": ["feature" if item == "tests" else item for item in writes],
         "conflict": conflict,
         "ship": any(mode == LEAVE for mode, _ in orders),
+        "destructive": destructive,
+        "earlier": bool(EARLIER.search(text)) and family != "continue-project",
         "question": bool(questions) and not writes,
         "reason": reason,
     }
