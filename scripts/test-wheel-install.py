@@ -219,6 +219,8 @@ def self_test() -> int:
         )
         case("uninstall explains the remaining launcher", "launcher remains" in uninstall_result.stdout)
 
+        # No env= here: this suite's TEMP sits inside the checkout, and the job
+        # test's deeper tree would pass the Windows path limit from a long one.
         job = subprocess.run(
             [
                 sys.executable, str(ROOT / "scripts" / "test-installed-job.py"),
@@ -229,7 +231,6 @@ def self_test() -> int:
             text=True,
             encoding="utf-8",
             errors="replace",
-            env=environment_vars,
             timeout=1800,
         )
         case(
