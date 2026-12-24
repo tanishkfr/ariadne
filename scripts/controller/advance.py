@@ -941,6 +941,10 @@ def prepare_next(args: argparse.Namespace) -> int:
             except OPERATIONS.OperationsError as exc:
                 raise RuntimeError_(str(exc)) from exc
             seal_ledger(run_root, state, OPERATIONS.LEDGER_RELATIVE.as_posix(), operations_destination)
+            # Keep the seal even if preparing the sheet fails below.
+            persisted = load_state(run_root)
+            persisted["record_seals"] = state["record_seals"]
+            write_state(run_root, persisted)
             append_log(
                 run_root,
                 "Design-to-implementation trace generated",

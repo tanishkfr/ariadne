@@ -470,10 +470,16 @@ def project_intelligence(
     stage = entry["stage"]
     creative_ledger = CREATIVE.load_ledger(project)
     creative_summary = CREATIVE.summary(creative_ledger)
-    creative_problems = CREATIVE.project_problems(project)
+    seal_problems = POLICY.record_seal_problems(state, project)
+
+    def sealed(ledger_module, problems: list[str]) -> list[str]:
+        name = ledger_module.LEDGER_RELATIVE.as_posix()
+        return [item for item in seal_problems if item.startswith(name)] + list(problems)
+
+    creative_problems = sealed(CREATIVE, CREATIVE.project_problems(project))
     operations_ledger = OPERATIONS.load_ledger(project)
     operations_summary = OPERATIONS.summary(operations_ledger)
-    operations_problems = OPERATIONS.project_problems(project)
+    operations_problems = sealed(OPERATIONS, OPERATIONS.project_problems(project))
     creative_quality = {
         "state": "not-reviewed",
         "strongest": "not yet observed",
@@ -573,7 +579,7 @@ def project_intelligence(
         )
 
     if stage in ("S4B", "S5", "S6"):
-        review_problems = OPERATIONS.project_problems(project, "review")
+        review_problems = sealed(OPERATIONS, OPERATIONS.project_problems(project, "review"))
         if review_problems:
             add("creative quality", "attention", review_problems[0])
         else:

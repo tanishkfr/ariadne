@@ -1096,7 +1096,7 @@ def record_social_learning(ledger: dict, event: dict) -> None:
     })
 
 
-def rederive_requirements(project: Path, ledger: dict, event: dict) -> None:
+def rederive_requirements(project: Path, ledger: dict, event: dict, only: Path | None = None) -> None:
     """Re-derive requirement anchors after an authorized document reconciliation.
 
     The trace's ``design_source`` records where each approved decision lives,
@@ -1113,10 +1113,10 @@ def rederive_requirements(project: Path, ledger: dict, event: dict) -> None:
         raise OperationsError("re-anchoring the trace needs the reconciliation reason it answers")
     fresh = derive_requirements(project)
     existing = [row for row in (ledger.get("requirements") or []) if isinstance(row, dict)]
-    if [
-        (row.get("id"), row.get("kind"), row.get("decision")) for row in existing
-    ] != [
-        (row.get("id"), row.get("kind"), row.get("decision")) for row in fresh
+    # implementation_requirement holds the whole approved value; decision may be only its first line.
+    approved = ("id", "kind", "decision", "implementation_requirement")
+    if [[row.get(key) for key in approved] for row in existing] != [
+        [row.get(key) for key in approved] for row in fresh
     ]:
         raise OperationsError(
             "the current documents derive a different requirement set or decision; that is a new "
@@ -1126,6 +1126,8 @@ def rederive_requirements(project: Path, ledger: dict, event: dict) -> None:
     revisions = []
     for row, current in zip(existing, fresh):
         if row.get("design_source") == current.get("design_source"):
+            continue
+        if only and Path(str(current["design_source"].get("path", ""))).resolve() != only:
             continue
         revisions.append({
             "requirement_id": row.get("id"),
@@ -1176,7 +1178,7 @@ def revise_artifact(project: Path, ledger: dict, file_path: Path, reason: str) -
     ]
     if design_stale:
         before = len(ledger.get("requirement_revisions", []))
-        rederive_requirements(project, ledger, {"reason": reason})
+        rederive_requirements(project, ledger, {"reason": reason}, only=target)
         updates += sum(
             1 for revision in ledger.get("requirement_revisions", [])[before:]
             if points_at_target(revision.get("current"))

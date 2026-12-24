@@ -282,6 +282,42 @@ def self_test() -> int:
             changed_decision_reanchor_blocked,
         )
 
+        # record-revision must not quietly carry a changed approved decision, and
+        # re-records only the document it was given.
+        def revision_refused(name: str, old: str, new: str) -> bool:
+            changed = formatted_fixture_project(workspace / name)
+            changed_ledger = create_ledger(changed)
+            design = changed / "DESIGN.md"
+            design.write_text(design.read_text(encoding="utf-8").replace(old, new), encoding="utf-8")
+            try:
+                revise_artifact(changed, changed_ledger, design, "fixture edit")
+            except OperationsError:
+                return True
+            return False
+
+        case(
+            "a changed mobile equivalent cannot be re-recorded",
+            revision_refused("mobile", "along the narrow margin.", "hidden behind a menu."),
+        )
+        case(
+            "a changed second line of the signature cannot be re-recorded",
+            revision_refused("wrapped", "keeps going through the index column.", "stops at the header."),
+        )
+        scoped = fixture_project(workspace / "scoped")
+        scoped_ledger = create_ledger(scoped)
+        for name, old, new in (
+            ("DESIGN.md", "The connection becomes physical.", "The link becomes physical."),
+            ("HANDOFF.md", "| Motion | continuity, 360ms |", "| Motion | continuity, 360ms |\n\nA later note."),
+        ):
+            document = scoped / name
+            document.write_text(document.read_text(encoding="utf-8").replace(old, new), encoding="utf-8")
+        revise_artifact(scoped, scoped_ledger, scoped / "DESIGN.md", "a wording fix")
+        stale = ledger_problems(scoped, scoped_ledger)
+        case(
+            "re-recording one document leaves another changed document reported",
+            bool(stale) and all("fixed-" in problem for problem in stale),
+        )
+
         # 2.3D: the review loop's focused implementation iteration changes a
         # mapped file; that is a re-anchoring of the same decision, not a
         # replacement of the trace, and the two must never be confusable.

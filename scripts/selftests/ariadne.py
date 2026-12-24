@@ -731,6 +731,26 @@ def self_test() -> int:
             state["provider_preflight"]["provider"] == "Cursor"
             and state["provider_preflight"]["decision"] == "verified",
         )
+        ledger_path = project / ".ariadne" / "creative-operations.json"
+        if ledger_path.is_file():
+            ledger_path.unlink()
+        plan_sources = TRANSPORT.plan_sources
+
+        def failing_plan(*_args, **_kwargs):
+            raise RuntimeError_("fixture: the sheet could not be prepared")
+
+        TRANSPORT.plan_sources = failing_plan
+        try:
+            prepare_next(runtime_args())
+        except RuntimeError_:
+            pass
+        finally:
+            TRANSPORT.plan_sources = plan_sources
+        case(
+            "a record saved before a failed sheet is still sealed",
+            ledger_path.is_file()
+            and OPERATIONS.LEDGER_RELATIVE.as_posix() in (load_state(run_root).get("record_seals") or {}),
+        )
         prepare_next(runtime_args())
         state = load_state(run_root)
         s4b_entry, s4b_packet = current_packet(state)
@@ -789,6 +809,24 @@ def self_test() -> int:
             and status_intelligence["creative_quality"]["weakest"]
             == "The desktop state is not yet observed."
             and status_intelligence["creative_quality"]["iteration"] == "yes",
+        )
+        sealed_bytes = saved_operations.read_bytes()
+        hand_edited = json.loads(sealed_bytes.decode("utf-8"))
+        hand_edited["hand_edit"] = "added outside Ariadne"
+        saved_operations.write_text(json.dumps(hand_edited), encoding="utf-8")
+        edited_health = {
+            row["area"]: row for row in project_intelligence(
+                run_root, load_state(run_root), s4b_entry, s4b_packet, s4b_manifest
+            )["health"]
+        }
+        saved_operations.write_bytes(sealed_bytes)
+        case(
+            "status does not call a hand-edited record ready",
+            all(
+                edited_health[area]["state"] == "attention"
+                and "changed outside Ariadne" in edited_health[area]["detail"]
+                for area in ("design trace", "creative quality")
+            ),
         )
         effort = intervention_summary(state)
         case(
