@@ -155,13 +155,7 @@ What this candidate refuses to claim:
   `UNKNOWN`;
 - no new stable release. This is a candidate qualification.
 
-Detailed evidence:
-[INTELLIGENCE-BASELINE.md](docs/v2/2.4/INTELLIGENCE-BASELINE.md),
-[INTELLIGENCE-EFFICIENCY.md](docs/v2/2.4/INTELLIGENCE-EFFICIENCY.md),
-[MODEL-ROUTING-EVALUATION.md](docs/v2/2.4/MODEL-ROUTING-EVALUATION.md),
-[CONTEXT-EFFICIENCY.md](docs/v2/2.4/CONTEXT-EFFICIENCY.md),
-[SKILL-INTELLIGENCE.md](docs/v2/2.4/SKILL-INTELLIGENCE.md),
-[2.4B-QUALIFICATION.md](docs/v2/2.4/2.4B-QUALIFICATION.md).
+Detailed evidence is recorded in the 2.4B qualification reports.
 
 ## Execution Reliability (Phase A)
 
@@ -210,8 +204,7 @@ What this phase proved:
   correction was freshly validated; a new independent session passed the
   corrected revision; and the engine issued an ACCEPTED `VP-0001` receipt bound
   to the corrected validation. No G3 was recorded; acceptance correctly refused
-  at the human gate. See
-  [docs/v2/2.4/RELEASE-HARDENING.md](docs/v2/2.4/RELEASE-HARDENING.md).
+  at the human gate. See the 2.4 release-hardening report.
 
 What this phase still refuses to claim:
 
@@ -232,8 +225,7 @@ What this phase still refuses to claim:
   than adopted automatically.
 
 The detailed architecture, budgets, recovery invariants, conformance matrix and
-migration notes are in
-[docs/v2/2.4/EXECUTION-RELIABILITY.md](docs/v2/2.4/EXECUTION-RELIABILITY.md).
+migration notes are in the 2.4 execution-reliability report.
 The host and limitation matrix is in
 [docs/HOSTS-AND-LIMITS.md](docs/HOSTS-AND-LIMITS.md).
 
@@ -514,8 +506,7 @@ Two findings from it are worth stating plainly. The failure classifier returned 
 answer at the same confidence for ten genuinely different real failures, which is its
 documented weakness with prose meeting it in practice; and no reviewed ground truth
 exists for any of the run, so **no accuracy figure is claimed and no calibration profile
-was created**. The full record is in
-[the evaluation document](docs/v2/2.1/15-RC-REAL-WORLD-EVALUATION.md).
+was created**. The full record is in the 2.1 real-world evaluation report.
 
 ## Migration
 
@@ -524,8 +515,6 @@ one extra inert key, `shadow`, which always reports `execution_effect: "none"`. 
 no new required argument anywhere, no migration step, and no `--decision-provider` flag
 to configure, because there is no provider choice to make: Ariadne finds a Decision
 Runtime or it does not.
-
-Full documentation: [docs/v2/2.1/](docs/v2/2.1/README.md).
 
 ---
 

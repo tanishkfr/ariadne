@@ -37,8 +37,7 @@ the last durable state, the interrupted operation, the safe continuation and any
 human action still required, and it refuses to treat a disappeared process as a
 completed worker. A worker return is `IMPLEMENTED`, never accepted; validation,
 review, and the G3 human acceptance decision keep their existing owners. Entry
-rules live in [TASK-ROUTING.md](TASK-ROUTING.md). The full reliability contract is
-in [docs/v2/2.4/EXECUTION-RELIABILITY.md](../v2/2.4/EXECUTION-RELIABILITY.md).
+rules live in [TASK-ROUTING.md](TASK-ROUTING.md). The full reliability contract is in the 2.4 execution-reliability report.
 
 ---
 

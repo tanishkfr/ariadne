@@ -367,9 +367,8 @@ implementer's adapter, provider and model regardless of performance evidence.
 
 Measurements from real attempts become observations automatically. A benchmark
 observation must be recorded by the caller that measured it
-(`record_model_observation`); a worker's claim is refused. See
-[docs/v2/2.4/MODEL-ROUTING-EVALUATION.md](../v2/2.4/MODEL-ROUTING-EVALUATION.md)
-for the promotion procedure.
+(`record_model_observation`); a worker's claim is refused. The promotion procedure is
+recorded in the 2.4 model-routing evaluation.
 
 ### 11.4 What the operator sees
 

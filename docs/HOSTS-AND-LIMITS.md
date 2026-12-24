@@ -17,8 +17,7 @@ The 2.4C live matrix is 16 cells across Command Code and OpenCode (same model
 family, different harnesses): 16/16 passed independent validation, 10 produced
 an ACCEPTED Proof Receipt, 6 stopped at a required review boundary without a
 proof, and no provider supplied token/cost usage. No model ranking or efficiency
-promotion is claimed. Evidence:
-[docs/v2/2.4/LIVE-INTELLIGENCE-QUALIFICATION.md](v2/2.4/LIVE-INTELLIGENCE-QUALIFICATION.md).
+promotion is claimed. Evidence: the 2.4C live-intelligence qualification report.
 
 ## 2.4B provider evidence
 
@@ -37,8 +36,7 @@ Both live tasks used the existing T1 adapter path and produced an engine
 validation and Proof Pass. Neither adapter supplied token usage or cost, so the
 measurement rows report those fields as `UNKNOWN`. The model-performance registry
 therefore has **no benchmark-qualified live record**; the 2.4B routing evidence
-is shadow-only. See
-[docs/v2/2.4/MODEL-ROUTING-EVALUATION.md](v2/2.4/MODEL-ROUTING-EVALUATION.md).
+is shadow-only. See the 2.4 model-routing evaluation.
 
 
 ## Worker hosts (task execution)
@@ -85,8 +83,7 @@ the implementation and the linked correction, and fresh OpenCode/GitHub Copilot
 sessions performed the failed review and the passing re-review. It did not use
 the T1 adapter runner, so the four opt-in cases above remain a separate,
 unexecuted part of this hardening pass. Evidence:
-`validation/runs/2.4a-r/live-s4b/` and
-[docs/v2/2.4/RELEASE-HARDENING.md](v2/2.4/RELEASE-HARDENING.md).
+`validation/runs/2.4a-r/live-s4b/` and the 2.4 release-hardening report.
 
 
 ## Rendered (browser) acceptance

@@ -151,7 +151,7 @@ Workers produce. Ariadne determines what is actually proven. Ask Ariadne to veri
 
 A repair can be verified again and the two receipts compared. Receipts are revision-bound: a later edit can make earlier evidence stale without deleting it. `verify --json` emits a versioned machine-readable receipt for CI, MCP, and conversational integrations. Exit codes are 0 ACCEPTED, 1 NOT_ACCEPTED, 2 VERIFICATION_BLOCKED, and 3 usage or configuration error.
 
-A receipt never claims bug-free, perfect, or guaranteed. It reports requirement-level verdicts and remaining unknowns. The runtime controller and integration surfaces are documented in [Python and CLI API](docs/v2/AR-205/06-RELEASE-API.md) and [Integration protocol](docs/v2/AR-205/04-INTEGRATION-CONTRACT.md).
+A receipt never claims bug-free, perfect, or guaranteed. It reports requirement-level verdicts and remaining unknowns. The runtime controller and integration surfaces are exposed through `ariadne_engine.public` and `ariadne_engine.integration`.
 
 ## A short walkthrough
 
@@ -173,7 +173,7 @@ Ariadne does not send every uncertain question to a large generative model. It f
 
 When a question is genuinely bounded, the Decision Plane compiles it into a declared option set, projects only the state that question needs, batches independent questions together, and reuses an answer only when the same state and provider version produced it. If the evidence is insufficient or confidence is unusable, it escalates rather than guessing; a protected action is refused under every confidence value. Every decision records where its confidence came from.
 
-The mechanism is documented in [Decision Intelligence](docs/v2/AR-205D/01-DECISION-COMPILER.md). A Jev-shaped adapter boundary is one example of a possible bounded-decision provider; it is not required, and no live Jev evaluation was executed.
+A Jev-shaped adapter boundary is one example of a possible bounded-decision provider; it is not required, and no live Jev evaluation was executed.
 
 ## The Decision Runtime
 
@@ -190,8 +190,6 @@ You do not configure it, and there is no provider to choose. Ariadne finds a Dec
 **It abstains instead of guessing.** No confidence threshold is applied unless a measured calibration profile justifies one for this exact decision, this question and this exact model revision. With no such profile, no threshold is invented and the answer stands ungated.
 
 `ariadne doctor` reports the runtime alongside the rest of the product, including capability, installation, manifest, concrete model revision, device, protocol, and one bounded smoke question. An absent runtime is optional rather than a fault.
-
-The full documentation is in [docs/v2/2.1/](docs/v2/2.1/README.md).
 
 ## Verification and human control
 
@@ -224,7 +222,7 @@ generative providers
 verification adapters
 ```
 
-No particular paid provider is required by the core engine, and the deterministic path is offline. A missing optional provider is recorded as capability state rather than crashing the run, and the capability registry is the source of truth for what is actually available. A versioned, provider-neutral consumer contract lets another application drive the engine without importing any vendor SDK; see [Integration protocol](docs/v2/AR-205/04-INTEGRATION-CONTRACT.md).
+No particular paid provider is required by the core engine, and the deterministic path is offline. A missing optional provider is recorded as capability state rather than crashing the run, and the capability registry is the source of truth for what is actually available. A versioned, provider-neutral consumer contract lets another application drive the engine without importing any vendor SDK; the contract is defined in `src/ariadne_engine/integration.py`.
 
 ## Benchmarks
 
@@ -296,10 +294,8 @@ These are stated precisely in [TRUST.md](docs/guides/TRUST.md). Platform and hos
 
 - [Quick start](docs/guides/QUICKSTART.md) · [Installation](docs/guides/INSTALL.md) · [Getting started](docs/guides/GETTING-STARTED.md)
 - [Updates and rollback](docs/guides/UPDATE.md) · [Troubleshooting](docs/guides/TROUBLESHOOTING.md)
-- [Python and CLI API](docs/v2/AR-205/06-RELEASE-API.md) · [Integration protocol](docs/v2/AR-205/04-INTEGRATION-CONTRACT.md)
-- [Architecture](docs/v2/AR-200/03-ARCHITECTURE.md) · [Workflow](docs/policies/WORKFLOW.md) · [Router](docs/policies/ROUTER.md) · [Task routing](docs/policies/TASK-ROUTING.md)
-- [Decision Intelligence](docs/v2/AR-205D/01-DECISION-COMPILER.md) · [Decision Graph](docs/v2/AR-205D/02-DECISION-GRAPH.md)
-- [Design Intelligence](docs/v2/AR-202D/02-REFERENCE-INTELLIGENCE.md) · [Design direction](docs/v2/AR-202D/04-DESIGN-DIRECTION.md) · [Design taste](docs/policies/DESIGN-TASTE.md)
+- [Workflow](docs/policies/WORKFLOW.md) · [Router](docs/policies/ROUTER.md) · [Task routing](docs/policies/TASK-ROUTING.md)
+- [Design taste](docs/policies/DESIGN-TASTE.md)
 - [Trust boundaries](docs/guides/TRUST.md) · [External skill trust](docs/SKILL-TRUST.md) · [Privacy](docs/policies/PRIVACY-POLICY.md) · [Model routing](docs/policies/MODEL-ROUTING.md)
 - [Migration guide](docs/guides/MIGRATING-v1-to-v2.md) · [Examples](examples/README.md) · [Benchmarks](benchmarks/README.md)
 - [skills.sh listing](https://skills.sh/tanishkfr/ariadne) · [Latest release](https://github.com/tanishkfr/ariadne/releases/tag/v2.4.1)

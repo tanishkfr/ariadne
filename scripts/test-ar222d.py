@@ -592,17 +592,6 @@ def the_inventory_manifest_is_written_and_round_trips():
         assert json.loads(path.read_text(encoding="utf-8")) == manifest
 
 
-@case
-def beacon_ar222_evidence_is_preserved_as_a_negative_case():
-    """AR-222's closure state must remain readable and unchanged."""
-    results = ROOT / "docs" / "v2" / "2.2" / "20-AR-222-RESULTS.md"
-    text = results.read_text(encoding="utf-8")
-    assert "RENDERED_WITH_KNOWN_FINDINGS" in text, text[:400]
-    assert "persistent" in text
-    assert "minor hierarchy finding" in text or "hierarchy" in text
-    assert "390px" in text
-
-
 def run() -> int:
     failures: list[str] = []
     for fn in OFFLINE["cases"]:

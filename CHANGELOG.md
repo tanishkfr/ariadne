@@ -101,8 +101,7 @@ What changed:
   workloads through Command Code and OpenCode, records observed versions and
   identities, validation, repairs, proof and context bytes, and reports
   `UNKNOWN` where no provider supplied usage. It does not rank models from one
-  run and does not promote a route. See
-  [LIVE-INTELLIGENCE-QUALIFICATION.md](docs/v2/2.4/LIVE-INTELLIGENCE-QUALIFICATION.md).
+  run and does not promote a route.
 - **Command Code headless repair.** Command Code 1.88.5 withholds edit tools from
   headless runs unless they are enabled explicitly; the preset now passes
   `--tools-all`. The engine's independent validation and scope check remain the
@@ -126,17 +125,15 @@ What changed:
 - **Creative proof binding.** Proof Receipt schema 2 binds the current S5 packet,
   reviewer execution, independence level, reviewed revision, judgement digest
   and correction lineage. A stale, failed, substituted or non-independent review
-  is refused. G3 remains a human decision. See
-  [CREATIVE-PROOF-BINDING.md](docs/v2/2.4/CREATIVE-PROOF-BINDING.md).
+  is refused. G3 remains a human decision.
 - **Stable host contract.** `ariadne-host-1` exposes task, execution,
   verification, recovery, authority and resource state through CLI, API and MCP,
   with resumable durable events and a read-only authority boundary. Protocol 2
-  accepts protocol 1. See [HOST-INTEGRATION.md](docs/v2/2.4/HOST-INTEGRATION.md).
+  accepts protocol 1.
 - **Real rendered qualification.** A disposable surface produced 15 deterministic
   defects before correction, 0 after, with fresh interaction/accessibility
-  evidence, a visual comparison and an independent rendered review. See
-  [DESIGN-VERIFICATION.md](docs/v2/2.4/DESIGN-VERIFICATION.md).
-- **Qualification report.** [2.4C-QUALIFICATION.md](docs/v2/2.4/2.4C-QUALIFICATION.md).
+  evidence, a visual comparison and an independent rendered review.
+- **Qualification report.** Recorded in the 2.4C qualification report.
 
 No dependency, paid API, tag, push or publication was added. Version metadata
 remains `2.4.0rc1`; publication is a separate human decision.
@@ -207,8 +204,7 @@ What 2.4B deliberately does **not** claim: that a model is better than another,
 that context bytes equal provider tokens, that a skill was useful because a task
 passed, or that model routing improved a live outcome. The routing path is
 implemented and measured in shadow; a live efficiency gain requires the
-promotion procedure in
-[docs/v2/2.4/MODEL-ROUTING-EVALUATION.md](docs/v2/2.4/MODEL-ROUTING-EVALUATION.md).
+promotion procedure recorded in the 2.4 model-routing evaluation.
 
 ---
 ## 2.4.0rc1 — 2026-11-11 · PHASE A RELEASE CANDIDATE (NOT PUBLISHED)
@@ -289,8 +285,7 @@ and a material-depth issue; the linked correction was freshly validated; a new
 independent session passed the corrected revision; and the engine issued an
 ACCEPTED `VP-0001` receipt bound to the corrected validation. No G3 was
 recorded and acceptance correctly refused at the human gate. The detailed
-evidence and the remaining boundaries are in
-[docs/v2/2.4/RELEASE-HARDENING.md](docs/v2/2.4/RELEASE-HARDENING.md).
+evidence and the remaining boundaries are recorded in the 2.4 release-hardening report.
 
 Known limits recorded rather than hidden: the creative S5 gate is the G3
 approval plus the passed review, and `verify` does not bind the S5 review into
