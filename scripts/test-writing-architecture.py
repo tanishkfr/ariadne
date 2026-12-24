@@ -5,12 +5,14 @@ from __future__ import annotations
 
 import re
 import sys
+import tempfile
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import check as checker  # noqa: E402
 from check import DocumentResolutionError, resolve_document  # noqa: E402
 
 
@@ -57,6 +59,43 @@ CASE_REQUIREMENTS = {
 }
 
 
+def refusal(name: str) -> str:
+    try:
+        return "resolved to " + resolve_document(name)
+    except DocumentResolutionError as exc:
+        return exc.reason
+
+
+def resolver_checks() -> list[tuple[str, bool]]:
+    """The document resolver's refusals, on a throwaway repository."""
+    real_root = checker.ROOT
+    with tempfile.TemporaryDirectory() as base:
+        root = Path(base) / "repo"
+        for relative in ("docs/guides/INSTALL.md", "benchmarks/results/STRAY.md", "../OUTSIDE.md"):
+            (root / relative).parent.mkdir(parents=True, exist_ok=True)
+            (root / relative).write_text("# fixture\n", encoding="utf-8")
+        checker.ROOT = str(root)
+        try:
+            found = [("resolver finds the one copy of a document",
+                      refusal("INSTALL.md") == "resolved to docs/guides/INSTALL.md")]
+            found.append(("resolver refuses a name nothing holds", refusal("NO-SUCH.md") == "DOCUMENT_NOT_FOUND"))
+            found.append(("resolver searches only the approved directories",
+                          set(checker.DOCUMENT_DIRECTORIES) == {".", "docs", "docs/guides", "docs/policies"}
+                          and refusal("STRAY.md") == "DOCUMENT_NOT_FOUND"))
+            found.append(("resolver refuses traversal and absolute names", all(
+                refusal(name) == "UNSAFE_DOCUMENT_NAME" for name in (
+                    "../INSTALL.md", "..\\INSTALL.md", "docs/../INSTALL.md", "/etc/passwd",
+                    "/INSTALL.md", "C:\\Windows\\win.ini", ""))))
+            found.append(("resolver never reaches above the repository",
+                          refusal("OUTSIDE.md") == "DOCUMENT_NOT_FOUND"))
+            (root / "INSTALL.md").write_text("# stale copy\n", encoding="utf-8")
+            found.append(("resolver refuses two copies instead of picking one",
+                          refusal("INSTALL.md") == "AMBIGUOUS_DOCUMENT"))
+        finally:
+            checker.ROOT = real_root
+    return found
+
+
 def main() -> int:
     missing = [str(path.relative_to(ROOT)) for path in (POLICY, BENCHMARK, ROUTER) if not path.is_file()]
     if missing:
@@ -98,6 +137,8 @@ def main() -> int:
         if path.is_file() and path.suffix in {".py", ".md"} and path.name not in {POLICY.name, Path(__file__).name}
     ).lower()
     checks.append(("no detector-evasion subsystem exists", not any(term in implementation_text for term in ("semantic similarity subsystem", "perplexity manipulation", "ai-detector integration"))))
+
+    checks.extend(resolver_checks())
 
     print("ARIADNE WRITING ARCHITECTURE SELF-TEST\n")
     failed = []
