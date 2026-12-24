@@ -26,6 +26,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "scripts"))
 
 from ariadne_engine import contracts, design, references  # noqa: E402
 from ariadne_engine.design_execution import (  # noqa: E402
@@ -34,8 +35,8 @@ from ariadne_engine.design_execution import (  # noqa: E402
     inventory,
     packet,
     plan,
-    vertical_slice,
 )
+from harness import slice_design_execution as vertical_slice  # noqa: E402
 
 FINDINGS: list[dict] = []
 STATE: dict = {}

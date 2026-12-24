@@ -47,8 +47,8 @@ from ariadne_engine.design_execution import (  # noqa: E402
     inventory,
     packet,
     plan,
-    vertical_slice,
 )
+from harness import slice_design_execution as vertical_slice  # noqa: E402
 
 SUITE = ROOT / "scripts" / "test-design-execution.py"
 CONTRACTS = ROOT / "src" / "ariadne_engine" / "contracts.py"

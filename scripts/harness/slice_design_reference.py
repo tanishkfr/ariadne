@@ -36,9 +36,13 @@ import tempfile
 from pathlib import Path
 from typing import Mapping, Sequence
 
-from .. import contracts
-from ..contracts import ContractError
-from . import acquire, direction, discovery, getdesign, normalize, safety, sets
+import ariadne_engine.design_reference as _package  # noqa: E402
+
+# The fixtures stay beside the package; only this driver moved.
+_PACKAGE_FILE = _package.__file__
+from ariadne_engine import contracts
+from ariadne_engine.contracts import ContractError
+from ariadne_engine.design_reference import acquire, direction, discovery, getdesign, normalize, safety, sets
 
 SLICE_REQUEST = (
     "Create a design direction for a serious desktop developer tool. It should feel precise, dense "
@@ -170,7 +174,7 @@ def run(
     root = Path(project_root) if project_root is not None else Path(tempfile.mkdtemp(prefix="ariadne-ar220-"))
     if project_root is None:
         build_fixture_project(root)
-    fixtures = Path(fixture_root) if fixture_root is not None else Path(__file__).resolve().parent / "fixtures" / "getdesign-md"
+    fixtures = Path(fixture_root) if fixture_root is not None else Path(_PACKAGE_FILE).resolve().parent / "fixtures" / "getdesign-md"
 
     report: dict = {
         "request": str(request),
@@ -261,7 +265,7 @@ def run(
         ),
     )
 
-    from .. import references as references_module
+    from ariadne_engine import references as references_module
 
     by_id = {str(record["reference_id"]): record for record in references_module.references(state)}
 
@@ -486,7 +490,7 @@ def _assign_members(
     ``primary_references`` qualifying references instead makes the bound do the
     work it exists to do.
     """
-    from .. import references as references_module
+    from ariadne_engine import references as references_module
 
     caps = {
         "primary": int((limits or {}).get("primary_references", contracts.REFERENCE_BUDGET_DEFAULTS["primary_references"])),

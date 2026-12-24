@@ -143,7 +143,7 @@ MUTATIONS: list[tuple[str, Path, str, str]] = [
     ),
     (
         "repair invents a new design direction",
-        RENDERED / "vertical_slice.py",
+        ROOT / "scripts" / "harness" / "slice_rendered_critique.py",
         '        existing = [str(value) for value in (item.get("direction_principle_ids") or [])]',
         '        existing = ["prn_invented_by_the_repair"]',
     ),

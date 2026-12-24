@@ -38,9 +38,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "scripts"))
 
 from ariadne_engine import api, contracts  # noqa: E402
-from ariadne_engine.design_execution import vertical_slice as ar221  # noqa: E402
+from harness import slice_design_execution as ar221  # noqa: E402
 from ariadne_engine.rendered_critique import (  # noqa: E402
     adapter,
     contracts_bridge,
@@ -51,8 +52,8 @@ from ariadne_engine.rendered_critique import (  # noqa: E402
     safety,
     source,
     trace,
-    vertical_slice as ar222,
 )
+from harness import slice_rendered_critique as ar222  # noqa: E402
 
 OFFLINE: dict = {}
 FIXTURE = ar221.FIXTURE_SOURCE

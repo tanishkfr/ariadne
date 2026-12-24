@@ -26,6 +26,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
+    sys.path.insert(0, str(ROOT / "scripts"))
 
 from ariadne_engine import contracts  # noqa: E402
 from ariadne_engine.design_reference import (  # noqa: E402
@@ -38,8 +39,8 @@ from ariadne_engine.design_reference import (  # noqa: E402
     safety,
     sets,
     transports,
-    vertical_slice,
 )
+from harness import slice_design_reference as vertical_slice  # noqa: E402
 
 CAUGHT: list[str] = []
 MISSED: list[tuple[str, str]] = []

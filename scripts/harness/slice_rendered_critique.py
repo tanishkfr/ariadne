@@ -37,16 +37,16 @@ import time
 from pathlib import Path
 from typing import Callable, Mapping, Sequence
 
-from .. import contracts
-from ..contracts import ContractError
-from . import adapter as adapter_module
-from . import critique as critique_module
-from . import evidence as evidence_module
-from . import plan as plan_module
-from . import refinement as refinement_module
-from . import safety
-from . import source as source_module
-from . import trace as trace_module
+from ariadne_engine import contracts
+from ariadne_engine.contracts import ContractError
+from ariadne_engine.rendered_critique import adapter as adapter_module
+from ariadne_engine.rendered_critique import critique as critique_module
+from ariadne_engine.rendered_critique import evidence as evidence_module
+from ariadne_engine.rendered_critique import plan as plan_module
+from ariadne_engine.rendered_critique import refinement as refinement_module
+from ariadne_engine.rendered_critique import safety
+from ariadne_engine.rendered_critique import source as source_module
+from ariadne_engine.rendered_critique import trace as trace_module
 
 SLICE_REQUEST = (
     "Capture the Beacon workspace that AR-221 built, judge what actually rendered "
@@ -620,7 +620,7 @@ def run(
     allow_hosts: Sequence[str] | None = None,
 ) -> dict:
     """The whole AR-222 vertical slice, from AR-221's result to a final verdict."""
-    from ..design_execution import vertical_slice as ar221
+    from harness import slice_design_execution as ar221
 
     clock = time.monotonic()
     temporary = working_root is None
@@ -929,7 +929,7 @@ def _register_capability(state: Mapping, adapter: adapter_module.RenderAdapter, 
     """
     import hashlib
 
-    from .. import capabilities
+    from ariadne_engine import capabilities
 
     probe = adapter.probe()
     probe_dir = Path(str(state.get("run_root", "."))) / "capability-probes"
@@ -1074,7 +1074,7 @@ def _execution(state: Mapping, role: str, *, cycle: int = 1) -> str:
     resolve to engine-created records in this run. A hard-coded id would be refused, and
     rightly so -- two strings that differ are not two executions.
     """
-    from .. import api
+    from ariadne_engine import api
 
     record = api.create_execution(
         state,
@@ -1173,7 +1173,7 @@ def _apply_repair(state: Mapping, plan_record: Mapping, *, findings: Sequence[Ma
     commands; what this function adds is the *record* of who changed what, under which
     plan, so the change is attributable and its scope is checkable.
     """
-    from ..design_execution import execution as execution_module
+    from ariadne_engine.design_execution import execution as execution_module
 
     repair_execution = _execution(state, "implementer", cycle=int(plan_record.get("attempt", 1)) + 100)
     refinement_module.mark_started(state, plan_record["refinement_plan_id"], execution=repair_execution)
@@ -1310,7 +1310,7 @@ def _validate(project: Path, *, validate: bool) -> dict:
     if not validate:
         return {"status": "BLOCKED", "checks": [], "seconds": 0.0,
                 "note": "mechanical validation was not run, so no re-render is authorised"}
-    from ..design_execution import execution as execution_module
+    from ariadne_engine.design_execution import execution as execution_module
 
     runner = execution_module.ValidationRunner(project=project)
     clock = time.monotonic()

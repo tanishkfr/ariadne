@@ -54,15 +54,19 @@ import tempfile
 from pathlib import Path
 from typing import Mapping, Sequence
 
-from .. import contracts
-from ..contracts import ContractError
-from ..design_reference import safety
-from ..design_reference import vertical_slice as ar220
-from . import changes as changes_module
-from . import execution as execution_module
-from . import inventory as inventory_module
-from . import packet as packet_module
-from . import plan as plan_module
+import ariadne_engine.design_execution as _package  # noqa: E402
+
+# The fixtures stay beside the package; only this driver moved.
+_PACKAGE_FILE = _package.__file__
+from ariadne_engine import contracts
+from ariadne_engine.contracts import ContractError
+from ariadne_engine.design_reference import safety
+from harness import slice_design_reference as ar220
+from ariadne_engine.design_execution import changes as changes_module
+from ariadne_engine.design_execution import execution as execution_module
+from ariadne_engine.design_execution import inventory as inventory_module
+from ariadne_engine.design_execution import packet as packet_module
+from ariadne_engine.design_execution import plan as plan_module
 
 SLICE_REQUEST = (
     "Implement that direction for a serious desktop developer tool. It should feel precise, dense and "
@@ -80,7 +84,7 @@ test identity: in a real project the approving identity is a person, and this
 function is what they call.
 """
 
-FIXTURE_SOURCE = FIXTURE_ROOT = Path(__file__).resolve().parent / "fixtures" / "desktop-tool"
+FIXTURE_SOURCE = FIXTURE_ROOT = Path(_PACKAGE_FILE).resolve().parent / "fixtures" / "desktop-tool"
 """The committed pre-implementation fixture project."""
 
 ALLOWED_SCOPE = (
@@ -920,7 +924,7 @@ which is the property that makes the grounding verdict mean something.
 """
 
 
-PATTERN_REFERENCE_FILE = Path(__file__).resolve().parent / "fixtures" / "implementation-references" / "two-pane-split.md"
+PATTERN_REFERENCE_FILE = Path(_PACKAGE_FILE).resolve().parent / "fixtures" / "implementation-references" / "two-pane-split.md"
 """The frozen implementation reference this slice actually reads.
 
 Ariadne's own pattern note, committed beside the code. It is read from disk rather
@@ -1090,7 +1094,7 @@ def run(
         )
         return report
     state = upstream["state"]
-    from .. import references as references_module
+    from ariadne_engine import references as references_module
 
     references_by_id = {
         str(record["reference_id"]): record for record in references_module.references(state)
@@ -1101,7 +1105,7 @@ def run(
         f"{report['ar220']['principles']} principles, offline",
     )
 
-    from .. import design as design_module
+    from ariadne_engine import design as design_module
 
     candidate = design_module.latest_direction(state, task_id=ar220.SLICE_TASK_ID)
     direction_id = str(candidate.get("direction_id", ""))
@@ -1127,7 +1131,7 @@ def run(
         source="ariadne pattern note: two-pane split with a keyboard-operable divider",
         license_name="Apache-2.0 (this repository)",
         revision=f"frozen fixture, {len(note_text)} bytes",
-        files_inspected=(str(PATTERN_REFERENCE_FILE.relative_to(Path(__file__).resolve().parents[4])),),
+        files_inspected=(str(PATTERN_REFERENCE_FILE.relative_to(Path(_PACKAGE_FILE).resolve().parents[4])),),
         reuse_status="REUSE_ALLOWED",
         pattern="divider contract: separator role, keyboard steps, clamped bounds",
     )
@@ -1332,8 +1336,8 @@ def _no_run(*_args, **_kwargs):
 
 def _state_problems(state: Mapping) -> list[str]:
     """Every AR-220 and AR-221 cross-record check, over the shared run state."""
-    from .. import references as references_module
-    from ..design_reference import sets as sets_module
+    from ariadne_engine import references as references_module
+    from ariadne_engine.design_reference import sets as sets_module
 
     return references_module.provenance_problems(state) + sets_module.provenance_problems(state)
 

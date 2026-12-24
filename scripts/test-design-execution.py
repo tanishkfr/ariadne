@@ -29,6 +29,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "scripts"))
 
 from ariadne_engine import api, contracts, design, design_execution, policy, references  # noqa: E402
 from ariadne_engine.design_execution import (  # noqa: E402
@@ -38,9 +39,10 @@ from ariadne_engine.design_execution import (  # noqa: E402
     inventory,
     packet,
     plan,
-    vertical_slice,
 )
-from ariadne_engine.design_reference import safety, sets, vertical_slice as ar220  # noqa: E402
+from harness import slice_design_execution as vertical_slice  # noqa: E402
+from ariadne_engine.design_reference import safety, sets  # noqa: E402
+from harness import slice_design_reference as ar220  # noqa: E402
 
 FIXTURE = vertical_slice.FIXTURE_SOURCE
 OFFLINE = {}
@@ -153,7 +155,7 @@ def _seeded_state(*, approve: bool = True) -> dict:
 def _acquire(state: dict, budget: dict) -> dict:
     from ariadne_engine.design_reference import acquire
 
-    fixtures = Path(ar220.__file__).resolve().parent / "fixtures" / "getdesign-md"
+    from ariadne_engine.design_reference import FIXTURE_ROOT as fixtures
     catalog = json.loads((fixtures / "catalog.json").read_text(encoding="utf-8")).get("entries", [])
     return acquire.acquire_references(
         state,
