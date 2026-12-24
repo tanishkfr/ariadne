@@ -13,8 +13,9 @@ not create a project `CLAUDE.md`.
 
 Read `references/installation.json` beside this skill. It names the active
 Ariadne runtime. Stop if it is missing, its root is unavailable, or
-`scripts/ariadne.py`, `adapters/reasoners.json`, `ROUTER.md` or `WORKFLOW.md`
-is missing. Do not reconstruct any of those files from this skill or memory.
+`scripts/ariadne.py`, `adapters/reasoners.json`, `docs/policies/ROUTER.md` or
+`docs/policies/WORKFLOW.md` is missing. Do not reconstruct any of those files
+from this skill or memory.
 
 For a known project, run:
 

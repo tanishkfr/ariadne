@@ -9994,8 +9994,8 @@ def consume_authorization_resolution(state: dict, boundary_id: str, packet_id: s
 
 def preserved_s3_parameters(packet: Path) -> tuple[str, str, str]:
     manifest = json.loads(read(packet / TRANSPORT.MANIFEST_NAME))
-    delivered_paths = {
-        str(item.get("path", ""))
+    delivered_names = {
+        str(item.get("path", "")).replace("\\", "/").rsplit("/", 1)[-1]
         for item in manifest.get("sources", [])
         if item.get("delivered", True)
     }
@@ -10013,8 +10013,8 @@ def preserved_s3_parameters(packet: Path) -> tuple[str, str, str]:
     )
     if not references or not references.group(1).strip():
         raise RuntimeError_("Current S3 packet has no preserved reference parameter")
-    motion = "yes" if "DESIGN-MOTION.md" in delivered_paths else "no"
-    assets = "yes" if "DESIGN-ASSETS.md" in delivered_paths else "no"
+    motion = "yes" if "DESIGN-MOTION.md" in delivered_names else "no"
+    assets = "yes" if "DESIGN-ASSETS.md" in delivered_names else "no"
     return references.group(1).strip(), motion, assets
 
 
