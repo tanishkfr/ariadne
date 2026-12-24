@@ -121,6 +121,15 @@ CRITICAL_CASES: tuple[tuple[str, tuple[str, ...]], ...] = (
         ),
     ),
     (
+    "beacon-negative-case",
+    (
+        "hidden overflow",
+        "partial re-review",
+        "focus indication",
+        "duplicate heading",
+    ),
+    ),
+    (
         "acceptance-intelligence",
         (
             "a claim is not evidence",
@@ -154,11 +163,11 @@ SUITE_FLOORS: dict[str, int] = {
     "scripts/test-design-reference-mutations.py": 20,
     "scripts/test-design-execution-mutations.py": 23,
     "scripts/test-rendered-critique-mutations.py": 38,
-    "scripts/test-ar222d.py": 33,
+    "scripts/test-ar222d.py": 35,
     "scripts/test-ar222d-mutations.py": 13,
-    "scripts/test-ar222d-adversarial.py": 13,
-    "scripts/test-ar223.py": 7,
-    "scripts/test-ar223-adversarial.py": 17,
+    "scripts/test-ar222d-adversarial.py": 14,
+    "scripts/test-ar223.py": 19,
+    "scripts/test-ar223-adversarial.py": 22,
     "scripts/test-ar223-mutations.py": 6,
     "scripts/test-ar224.py": 35,
     "scripts/test-ar224-adversarial.py": 20,

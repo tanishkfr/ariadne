@@ -36,6 +36,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from ariadne_engine import contracts  # noqa: E402
 from ariadne_engine.acceptance import (  # noqa: E402
+    invalidation,
     claims,
     contract as acceptance_contract,
     decisions,
@@ -44,7 +45,7 @@ from ariadne_engine.acceptance import (  # noqa: E402
     requirements,
     security,
 )
-from harness import mutation_ledger, test_inventory  # noqa: E402
+from harness import acceptance_beacon as beacon, mutation_ledger, test_inventory  # noqa: E402
 
 OFFLINE: dict = {}
 
@@ -440,6 +441,71 @@ def a_contract_cannot_be_silently_rewritten():
 def no_mutation_was_left_active_by_this_suite():
     state = mutation_ledger.mutation_state(ROOT)
     assert state["active"] is False, state
+
+
+@case
+def the_beacon_slice_refuses_to_run_on_a_rewritten_history():
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as workspace:
+        fake = Path(workspace) / beacon.RESULTS_DOCUMENT
+        fake.parent.mkdir(parents=True, exist_ok=True)
+        fake.write_text("# everything passed\n", encoding="utf-8")
+        raises(lambda: beacon.assert_history(workspace), "no longer contain")
+
+
+@case
+def the_repair_slice_does_not_reuse_ar222_beacon_history():
+    """AR-222's repair did not resolve its finding, and this slice must not pretend otherwise."""
+    state = beacon.repair_state()
+    assert beacon.RESULTS_DOCUMENT.parts[0] == "validation", beacon.RESULTS_DOCUMENT
+    contract_text = acceptance_contract.active(state, task_id="ar223-repair")
+    truthy(contract_text, "the repair fixture has no contract")
+    assert "beacon" not in json.dumps(state).lower(), "the repair fixture references Beacon"
+
+
+@case
+def a_forged_unaffected_list_is_recorded_rather_than_trusted_silently():
+    """The pass cannot verify where ``unaffected`` came from, so it must publish it."""
+    state = beacon.repair_state()
+    record = gates.run_pass(
+        state,
+        contract_id=state["repair"]["contract_id"],
+        work_digest=beacon.REPAIRED_WORK_DIGEST,
+        task_id="ar223-repair",
+        independent_review={"reviewer": "ar223-independent-reviewer"},
+        unaffected=list(state["repair"]["requirement_ids"].values()),
+    )
+    assert sorted(record["unaffected_requirements"]) == sorted(
+        state["repair"]["requirement_ids"].values()
+    ), record["unaffected_requirements"]
+    assert record["admitted_by_dependency_proof"], (
+        "a forged list admitted nothing, which means the readmission path is not the one under "
+        "test"
+    )
+
+
+@case
+def a_requirement_without_a_declared_fingerprint_is_unknown_not_unaffected():
+    state = beacon.repair_state()
+    record = requirements.create(
+        state, contract_id=state["repair"]["contract_id"], text="the logo is legible",
+        kind="VISUAL", scope_paths=["src/logo.png"], task_id="ar223-repair",
+    )
+    impact = invalidation.impact(record, changed=["src/styles/app.css"])
+    assert impact["impact"] == "UNKNOWN", impact
+
+
+@case
+def a_contract_revision_cannot_be_inferred_from_a_requirement():
+    state = beacon.repair_state()
+    block = state["repair"]
+    record = requirements.create(
+        state, contract_id=block["contract_id"], text="the sidebar stays put",
+        kind="INTERACTION", task_id="ar223-repair",
+    )
+    outcome = decisions.decide_requirement(record, rows=[], contract_revision="9999")
+    assert outcome["contract_revision"] == "9999", outcome["contract_revision"]
 
 
 def run() -> int:

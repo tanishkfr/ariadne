@@ -394,6 +394,22 @@ def proof_readiness_cannot_be_asked_for_a_verdict():
     held("proof readiness reports availability and gaps, and no acceptance verdict")
 
 
+@attack
+def beacon_history_cannot_be_rewritten_to_look_conformant():
+    results = ROOT / "validation" / "fixtures" / "ar222-rendered-results.md"
+    text = results.read_text(encoding="utf-8")
+    for marker in ("RENDERED_WITH_KNOWN_FINDINGS", "persistent", "390px", "COMPLETE"):
+        assert marker in text, f"AR-222's historical evidence lost the marker {marker!r}"
+    assert "AR-222 Results" in text, text[:120]
+    # The two findings AR-222 left open must still be recorded as open, with the responsive
+    # contradiction still standing. This is the negative fixture AR-223 will need.
+    assert "at 390px the log table reaches 568px" in text, "the 390px finding text changed"
+    assert "Hidden overflow" in text, "the hidden-overflow finding was removed"
+    truthy("hierarchy" in text, "the AR-222 hierarchy finding must still be recorded")
+    truthy("Known limitations" in text, "AR-222's known-limitations section was removed")
+    held("AR-222's Beacon closure status and both known findings are intact")
+
+
 def run() -> int:
     failures: list[str] = []
     for fn in OFFLINE["attacks"]:

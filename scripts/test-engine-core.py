@@ -1013,6 +1013,26 @@ def legacy_decision_state_checks(engine, root: Path) -> None:
           and loaded["decisions"][0]["question_id"] == "failure-class"
           and loaded["decisions"][0]["status"] == "answered"
           and loaded["decisions"][0]["answer"] == "TIMEOUT")
+    contracts = engine.contracts
+    rewritten = run_root.parent / "rewritten"
+    rewritten.mkdir(exist_ok=True)
+    engine.persistence.write_state(rewritten, loaded)
+    check("AR-205D: the decision-intelligence collections are created on write and stay lists",
+          all(isinstance(loaded.get(name), list) for name in contracts.AR205D_COLLECTIONS))
+    check("AR-205D: the engine marker carries the decision-intelligence contract",
+          loaded["engine"]["decision_intelligence_contract"] == contracts.DECISION_INTELLIGENCE_CONTRACT)
+    check("AR-205D: the AR-205D collections are all accepted by the capacity bound",
+          all(
+              not _raises(
+                  lambda name=name: contracts.require_collection_capacity({name: []}, name),
+                  contracts.ContractError,
+              )
+              for name in contracts.AR205D_COLLECTIONS
+          )
+          and _raises(
+              lambda: contracts.require_collection_capacity({"not-declared": []}, "not-declared"),
+              contracts.ContractError,
+          ))
     dry = run("migrate", "--run-root", str(run_root), "--dry-run")
     check("a 2.4 run state with decision records still migrates (dry run)",
           dry.returncode == 0 and "migration dry run" in dry.stdout.lower())

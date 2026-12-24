@@ -592,6 +592,50 @@ def the_inventory_manifest_is_written_and_round_trips():
         assert json.loads(path.read_text(encoding="utf-8")) == manifest
 
 
+@case
+def the_implementing_worker_may_not_approve_its_own_direction():
+    from ariadne_engine import design as design_module
+
+    state: dict = {
+        "run_id": contracts.new_record_id("run"), "schema_version": contracts.SCHEMA_RECORD,
+        "engine": {},
+    }
+    direction = design_module.create_direction(
+        state, task_id="t", goal="g", scope="s",
+        product_context=["[project] x"], key_hierarchy=["k"],
+        interaction_principles=["i"], visual_principles=["v"], content_principles=["c"],
+        constraints=["n"], existing_system=["[project] from scratch"],
+        reference_findings_adopted=["adopted one"], findings_rejected=["rejected one"],
+        accessibility_requirements=["contrast"], responsive_requirements=["reflows"],
+        approved_deviations=["no imagery"],
+    )
+    from ariadne_engine import review as review_module
+
+    state["worker"] = {"identity": "ar222d-worker", "worker_role": "implementation"}
+    truthy("ar222d-worker" in {value.lower() for value in review_module.worker_identities(state)}, state)
+    raises(
+        lambda: design_module.approve_direction(
+            state, str(direction["direction_id"]), identity="ar222d-worker", note="self",
+        ),
+        "cannot approve its own design direction",
+    )
+    approval = design_module.approve_direction(
+        state, str(direction["direction_id"]), identity="human-operator", note="ok",
+    )
+    truthy(approval.get("approval_id"), approval)
+
+
+@case
+def beacon_ar222_evidence_is_preserved_as_a_negative_case():
+    """AR-222's closure state must remain readable and unchanged."""
+    results = ROOT / "validation" / "fixtures" / "ar222-rendered-results.md"
+    text = results.read_text(encoding="utf-8")
+    assert "RENDERED_WITH_KNOWN_FINDINGS" in text, text[:400]
+    assert "persistent" in text
+    assert "minor hierarchy finding" in text or "hierarchy" in text
+    assert "390px" in text
+
+
 def run() -> int:
     failures: list[str] = []
     for fn in OFFLINE["cases"]:

@@ -43,12 +43,14 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from ariadne_engine import contracts  # noqa: E402
 from ariadne_engine.acceptance import (  # noqa: E402
+    claims,
+    gates,
     contract as acceptance_contract,
     decisions,
     invalidation,
     requirements,
 )
-from harness import mutation_ledger, test_inventory  # noqa: E402
+from harness import acceptance_beacon as beacon, mutation_ledger, test_inventory  # noqa: E402
 
 OFFLINE: dict = {}
 CACHE: dict = {}
@@ -203,6 +205,147 @@ def no_mutation_is_active_in_this_tree():
 def this_milestone_did_not_touch_boreal():
     truthy((ROOT / "VERSION").is_file(), "VERSION is missing")
 
+
+
+@case
+def beacon_history_is_read_and_checked_before_anything_else():
+    history = beacon.assert_history(ROOT)
+    truthy(history["bytes"] > 0, history)
+    for marker in beacon.REQUIRED_MARKERS:
+        assert marker in (ROOT / beacon.RESULTS_DOCUMENT).read_text(encoding="utf-8"), marker
+
+
+@case
+def beacon_produces_the_verdict_mix_history_actually_supports():
+    record = beacon_pass_record()
+    verdicts = {row["verdict"] for row in blocking_rows(record)}
+    for expected in ("PROVEN", "FAILED", "UNPROVEN", "NEEDS_HUMAN"):
+        assert expected in verdicts, f"{expected} is absent from {verdicts}"
+
+
+@case
+def a_claim_is_never_promoted_to_evidence():
+    state = beacon.beacon_state(str(ROOT))
+    ids = state["beacon"]["requirement_ids"]
+    decisions.assess_claim(
+        claims.current_claims(state, requirement_id=ids["responsive"])[0],
+        requirement_verdicts={ids["responsive"]: "FAILED"},
+        rows=[],
+    )
+
+
+@case
+def the_beacon_slice_refuses_to_substitute_a_fixture_for_missing_history(tmp=None):
+    raises(lambda: beacon.assert_history(Path("no-such-root")),
+           "refuses to substitute a fixture")
+
+
+@case
+def a_repair_makes_the_old_evidence_stale():
+    outcome = repaired()
+    assert outcome["pass_one"]["acceptance_state"] == "NOT_ACCEPTED", outcome["pass_one"]
+    truthy(outcome["stale_requirement_ids"], "the repair invalidated nothing")
+
+
+@case
+def re_verification_is_selective_rather_than_total():
+    outcome = repaired()
+    assert outcome["parser_rerun"] is False, "the unrelated requirement was re-checked"
+    assert len(outcome["plan"]["selected"]) == 1, outcome["plan"]
+    assert outcome["plan"]["total_cost"] == 1, outcome["plan"]
+
+
+@case
+def proven_unaffected_evidence_is_readmitted_by_name_not_by_luck():
+    outcome = repaired()
+    assert outcome["parser_evidence_readmitted"], outcome
+    assert outcome["pass_two"]["unaffected_requirements"], outcome["pass_two"]
+    assert outcome["pass_two"]["admitted_by_dependency_proof"], outcome["pass_two"]
+
+
+@case
+def the_repaired_pass_is_accepted_and_the_first_pass_is_still_readable():
+    outcome = repaired()
+    assert outcome["pass_two"]["acceptance_state"] == "ACCEPTED", outcome["pass_two"]
+    verdicts = [row.get("verdict") for row in outcome["lineage"]]
+    assert verdicts == ["FAILED", "PROVEN"], outcome["lineage"]
+
+
+@case
+def an_unaffected_requirement_only_keeps_its_evidence_when_the_fingerprint_holds():
+    """A requirement that declares nothing comes back UNKNOWN, never 'probably fine'."""
+    state = beacon.repair_state()
+    after = invalidation.invalidate(
+        state,
+        contract_id=state["repair"]["contract_id"],
+        changed=["src/components/Sidebar.tsx"],
+    )
+    counts = after["counts"]
+    assert counts["PROVEN_UNAFFECTED"] == 0, after["impacts"]
+    assert counts["UNKNOWN"] == 1, after["impacts"]
+
+
+@case
+def bounded_advice_informs_a_deterministic_verdict_without_promoting_it():
+    state = beacon.beacon_state(str(ROOT))
+    block = state["beacon"]
+    advice = {
+        block["requirement_ids"]["responsive"]: {
+            "answer": "SUPPORTS",
+            "confidence": 0.99,
+            "source": "bounded-runtime",
+            "definition": "evidence-relevance",
+        }
+    }
+    record = gates.run_pass(
+        state,
+        contract_id=block["contract_id"],
+        work_digest=block["work_digest"],
+        task_id="ar223-beacon",
+        independent_review={"reviewer": "ar222-independent-critique"},
+        bounded_advice=advice,
+    )
+    rows = {row["requirement_id"]: row["verdict"] for row in blocking_rows(record)}
+    assert rows[block["requirement_ids"]["responsive"]] == "FAILED", rows
+
+
+def blocking_rows(record: dict) -> list[dict]:
+    readiness = record.get("acceptance_readiness", record)
+    return list(readiness.get("blocking", [])) + list(readiness.get("non_blocking", []))
+
+
+def beacon_pass_record() -> dict:
+    if "beacon" not in CACHE:
+        state = beacon.beacon_state(str(ROOT))
+        CACHE["beacon"] = beacon.beacon_pass(state)
+    return CACHE["beacon"]
+
+
+def repaired() -> dict:
+    if "repair" not in CACHE:
+        CACHE["repair"] = beacon.repair_slices(beacon.repair_state())
+    return CACHE["repair"]
+
+
+@case
+def beacon_is_not_accepted_and_the_explanation_says_why():
+    record = beacon_pass_record()
+    assert record["acceptance_state"] == "NOT_ACCEPTED", record["acceptance_state"]
+    explanation = gates.explain(record["acceptance_readiness"])
+    truthy(len(explanation) > 120, f"the explanation is too short to say anything: {explanation}")
+    unmet = [row for row in record["acceptance_readiness"]["clauses"] if not row["ok"]]
+    truthy(unmet, "NOT_ACCEPTED with every clause satisfied is a contradiction")
+    truthy(
+        record["acceptance_readiness"]["failed_blocking"],
+        "NOT_ACCEPTED without a failed blocking requirement is not what happened",
+    )
+
+
+@case
+def a_worker_claim_of_completion_is_contradicted_by_the_measurement():
+    record = beacon_pass_record()
+    contradicted = [row for row in record["claim_assessments"] if row["claim_verdict"] == "CONTRADICTED"]
+    truthy(contradicted, "no claim was contradicted, so the claim record family is not working")
 
 
 def run() -> int:
