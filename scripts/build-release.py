@@ -43,6 +43,10 @@ RUNTIME_TREES = [
 ]
 RUNTIME_SCRIPTS = [
     "scripts/ariadne.py", "scripts/prepare-stage.py",
+    *[f"scripts/controller/{part}.py" for part in (
+        "run_state", "project", "task_entry", "task_execution", "skills_memory", "task_review",
+        "stages", "design", "advance", "evidence", "cli",
+    )],
     "scripts/creative-intelligence.py", "scripts/creative-operations.py",
     "scripts/reasoners.py",
     "scripts/install-ariadne-skill.py", "scripts/install-claude-reasoner-skill.py",

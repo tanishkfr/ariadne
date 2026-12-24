@@ -491,6 +491,13 @@ def apply_edits(edits: list[dict]) -> tuple[dict[Path, str], list[str]]:
     problems: list[str] = []
     for edit in edits:
         path = Path(edit["path"])
+        if path == CLI and edit["before"] not in CLI.read_text(encoding="utf-8"):
+            # The controller is split by job; the anchor lives in exactly one part.
+            holders = [
+                part for part in sorted((ROOT / "scripts" / "controller").glob("*.py"))
+                if edit["before"] in part.read_text(encoding="utf-8")
+            ]
+            path = holders[0] if len(holders) == 1 else path
         if path not in texts:
             if not path.is_file():
                 problems.append(f"no such file: {path}")
