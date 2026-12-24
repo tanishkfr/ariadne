@@ -227,6 +227,20 @@ def self_test() -> int:
             and cli._forwarded_command(["--version"]) is None
             and cli._forwarded_command([]) is None,
         )
+        case(
+            "unknown flags before a runtime command are rejected instead of dropped",
+            cli._forwarded_command(["--bogus", "status"]) is None
+            and cli._forwarded_command(["--bogus=1", "status"]) is None,
+        )
+        case(
+            "last matching global option before the command wins",
+            cli._global_option(
+                ["--data-home", "first", "--data-home", "second", "status"], "--data-home"
+            ) == "second"
+            and cli._global_option(
+                ["--data-home=first", "--data-home=second", "status"], "--data-home"
+            ) == "second",
+        )
         forwarded_help = cli.forward_to_runtime(home, ["verify", "--help"])
         forwarded_unknown = cli.forward_to_runtime(home, ["no-such-runtime-command"])
         case(

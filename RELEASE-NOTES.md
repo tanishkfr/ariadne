@@ -33,6 +33,9 @@ you already have. Existing projects open and resume unchanged.
   `python -m ariadne migrate`, and a test checks that every documented
   Ariadne command and flag exists in the installed product.
 
+The bundled capability list was last checked 2026-09-05 and is past its 90 day
+window, so Ariadne looks for capabilities itself instead of using that list.
+
 Tests: the installed-product test now runs a bounded task to an ACCEPTED proof
 receipt, returns a lying result that validation refuses, prepares every
 creative stage S1 to S5 from the installed wheel, and checks documented

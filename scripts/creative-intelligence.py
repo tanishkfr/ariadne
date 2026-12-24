@@ -1302,6 +1302,14 @@ def self_test() -> int:
         )
         canonical_registry_path = globals()["CAPABILITY_REGISTRY"]
         raw_registry = json.loads(canonical_registry_path.read_text(encoding="utf-8"))
+        canonical_registry = load_capability_registry()
+        case(
+            "canonical capability registry validates (positive control)",
+            canonical_registry.get("schema_version") == 1
+            and isinstance(canonical_registry.get("entries"), list)
+            and len(canonical_registry["entries"]) == len(raw_registry.get("entries", []))
+            and len(canonical_registry["entries"]) >= 5,
+        )
         fresh_registry = dict(raw_registry)
         # The canonical checked_on date is a real fact and ages past the
         # reverify window; the self-test validates the same entries with the
@@ -1313,9 +1321,8 @@ def self_test() -> int:
         )
         registry = load_capability_registry(fresh_registry_path)
         case(
-            "canonical capability registry validates (positive control)",
-            not registry["stale"] and len(registry["entries"]) >= 5
-            and raw_registry.get("schema_version") == 1,
+            "freshly dated capability registry is within its freshness window",
+            not registry["stale"],
         )
 
         def planned_action(**need_overrides):

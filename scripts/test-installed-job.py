@@ -260,7 +260,6 @@ def prepare_install(workspace: Path, wheel: Path) -> Installed:
     set_env(env, "ARIADNE_SKILL_HOME", str(skill_base))
     set_env(env, "CODEX_HOME", str(codex_home))
     set_env(env, "PYTHONIOENCODING", "utf-8")
-    set_env(env, "PYTHONDONTWRITEBYTECODE", "1")
     set_env(env, "PIP_DISABLE_PIP_VERSION_CHECK", "1")
     set_env(env, "PATH", str(venv_python.parent) + os.pathsep + str(env.get("PATH", os.environ.get("PATH", ""))))
 
@@ -1147,6 +1146,7 @@ DOCUMENTATION_FILES = (
     "docs/HOSTS-AND-LIMITS.md",
     "docs/SKILL-TRUST.md",
     ".agents/skills/ariadne/SKILL.md",
+    "adapters/claude-reasoner-skill/SKILL.md",
 )
 DOCUMENTATION_GLOBS = (
     "docs/guides/*.md",
@@ -1208,6 +1208,37 @@ def code_units(text: str) -> list[str]:
         if span:
             units.append(span)
     return units
+
+
+PIPE_RE = re.compile(r"(?<!\S)\|(?!\S)")
+
+
+def split_command_parts(unit: str) -> list[str]:
+    parts: list[str] = []
+    for part in PIPE_RE.split(unit):
+        part = part.strip()
+        while part.startswith(">"):
+            part = part[1:].lstrip()
+        if part:
+            parts.append(part)
+    return parts
+
+
+def listed_positional_choices(help_text: str) -> set[str]:
+    lines: list[str] = []
+    in_positional = False
+    for line in help_text.splitlines():
+        if line.strip() == "positional arguments:":
+            in_positional = True
+            continue
+        if in_positional:
+            if line and not line[0].isspace():
+                break
+            lines.append(line)
+    choices: set[str] = set()
+    for group in re.findall(r"\{([^{}]+)\}", "\n".join(lines)):
+        choices.update(part.strip() for part in group.split(",") if part.strip())
+    return choices
 
 
 def known_command_names(inst: Installed) -> tuple[set[str], set[str]]:
@@ -1393,33 +1424,55 @@ def command_problems(
 
     for name, text in sorted(documents.items()):
         for unit in code_units(text):
-            command = parse_command_unit(unit, known_runtime, known_launcher)
-            if command is None:
-                continue
-            if command["kind"] == "maintainer":
-                script = command["script"]
-                if script not in MAINTAINER_SCRIPT_REASONS:
-                    problems.append(
-                        f"{name}: source-checkout command is not allowlisted: {command['text']}"
-                    )
-                else:
-                    allowlisted.add(script)
-                continue
-            checked += 1
-            ok, help_text, detail = help_for(
-                command["kind"], command["script"], tuple(command["positional"])
-            )
-            if not ok:
-                problems.append(
-                    f"{name}: documented command does not exist in the installed product: "
-                    f"{command['text']} ({detail})"
+            parts = split_command_parts(unit)
+            parsed = [
+                parse_command_unit(part, known_runtime, known_launcher) for part in parts
+            ]
+            piped_list = len(parts) > 1 and any(command is not None for command in parsed)
+            for part, command in zip(parts, parsed):
+                if command is None:
+                    if piped_list:
+                        problems.append(
+                            f"{name}: documented command in a piped list is not a known "
+                            f"command: {part}"
+                        )
+                    continue
+                if command["kind"] == "maintainer":
+                    script = command["script"]
+                    if script not in MAINTAINER_SCRIPT_REASONS:
+                        problems.append(
+                            f"{name}: source-checkout command is not allowlisted: {command['text']}"
+                        )
+                    else:
+                        allowlisted.add(script)
+                    continue
+                checked += 1
+                ok, help_text, detail = help_for(
+                    command["kind"], command["script"], tuple(command["positional"])
                 )
-                continue
-            for flag in command["flags"]:
-                if not flag_accepted(help_text, flag):
+                if not ok:
                     problems.append(
-                        f"{name}: documented flag {flag} is not accepted by {command['text']}"
+                        f"{name}: documented command does not exist in the installed product: "
+                        f"{command['text']} ({detail})"
                     )
+                    continue
+                for index in range(1, len(command["positional"])):
+                    word = command["positional"][index]
+                    prefix_ok, prefix_help, _prefix_detail = help_for(
+                        command["kind"], command["script"], tuple(command["positional"][:index])
+                    )
+                    choices = listed_positional_choices(prefix_help) if prefix_ok else set()
+                    if word not in choices:
+                        problems.append(
+                            f"{name}: documented positional word {word!r} is not a listed "
+                            f"choice or subcommand of its command: {command['text']}"
+                        )
+                        break
+                for flag in command["flags"]:
+                    if not flag_accepted(help_text, flag):
+                        problems.append(
+                            f"{name}: documented flag {flag} is not accepted by {command['text']}"
+                        )
 
         # A flag shown on its own in inline code is checked against the Ariadne
         # commands named in the same sentence.
@@ -1485,7 +1538,9 @@ def run_command_negative_control(inst: Installed) -> None:
         "negative-control.md": (
             "Run `python -m ariadne frobnicate`.\n\n"
             "```bash\npython -m ariadne doctor --bogus-flag\n```\n\n"
-            "Run `task-start` with `--bogus-standalone-flag`.\n"
+            "Run `task-start` with `--bogus-standalone-flag`.\n\n"
+            "Run `python -m ariadne doctor unexpected-extra-word`.\n\n"
+            "Run `ariadne.py skills-discover | skills-frobnicate`.\n"
         )
     }
     problems, _checked, _allowlisted = command_problems(inst, documents, known)
@@ -1495,6 +1550,10 @@ def run_command_negative_control(inst: Installed) -> None:
         raise JobError("negative control did not flag the made-up flag")
     if not any("--bogus-standalone-flag" in problem for problem in problems):
         raise JobError("negative control did not flag the standalone made-up flag")
+    if not any("unexpected-extra-word" in problem for problem in problems):
+        raise JobError("negative control did not flag a bad trailing positional word")
+    if not any("skills-frobnicate" in problem for problem in problems):
+        raise JobError("negative control did not flag a bad name inside a piped list")
 
 
 # --------------------------------------------------------------------- main
@@ -1548,6 +1607,43 @@ def run_cases(inst: Installed) -> tuple[list[tuple[str, bool, str]], str]:
         detail = run_creative_job(inst, inst.workspace)
         return f"stages {detail['packets']} restart {detail['restart']}"
 
+    def forwarded_case():
+        project = inst.workspace / "creative-project"
+        run_root = inst.workspace / "creative-project-ariadne"
+        status_result = inst.launcher("status", "--project", str(project), "--json")
+        require_success(status_result, "launcher-forwarded status --json")
+        status_payload = json.loads(status_result.stdout)
+        if status_payload.get("current_boundary") != "S5":
+            raise CaseFailed(
+                "forwarded status reported boundary "
+                f"{status_payload.get('current_boundary')!r}, not S5"
+            )
+        if Path(str(status_payload.get("project", ""))).resolve() != project.resolve():
+            raise CaseFailed("forwarded status did not report the requested project")
+        migrate_result = inst.launcher("migrate", "--dry-run", "--project", str(project))
+        require_success(migrate_result, "launcher-forwarded migrate --dry-run")
+        if (
+            "Ariadne migration dry run:" not in migrate_result.stdout
+            or "migration needed: no (already current)" not in migrate_result.stdout
+            or str(run_root.resolve()) not in migrate_result.stdout
+        ):
+            raise CaseFailed(
+                "forwarded migrate --dry-run output did not report the current run:\n"
+                + migrate_result.stdout[-2000:]
+            )
+        doctor_result = inst.launcher("doctor")
+        require_success(doctor_result, "installed launcher doctor")
+        version = (inst.runtime / "VERSION").read_text(encoding="utf-8").strip()
+        if (
+            f"[OK] Runtime: Ariadne {version}" not in doctor_result.stdout
+            or "[X]" in doctor_result.stdout
+        ):
+            raise CaseFailed(
+                "doctor did not report a healthy installed runtime:\n"
+                + doctor_result.stdout[-4000:]
+            )
+        return "forwarded status and migrate matched; doctor runtime healthy"
+
     def command_case():
         detail = run_command_job(inst)
         if detail.get("allowlisted"):
@@ -1562,13 +1658,14 @@ def run_cases(inst: Installed) -> tuple[list[tuple[str, bool, str]], str]:
 
     def negative_control_case():
         run_command_negative_control(inst)
-        return "made-up command and made-up flag both rejected"
+        return "made-up command, flag, trailing positional word and piped-list name all rejected"
 
     run_case("small task reaches an ACCEPTED proof receipt", honest_case)
     run_case("lying task return is not accepted", lying_case)
     run_case("creative project prepares every stage S1-S5 without missing input", creative_case)
+    run_case("launcher forwards runtime commands and doctor reports a healthy runtime", forwarded_case)
     run_case("documented commands and flags exist in the installed product", command_case)
-    run_case("command check negative control rejects a made-up command and flag", negative_control_case)
+    run_case("command check negative control rejects made-up commands, flags and positional words", negative_control_case)
     return cases, "\n".join(notes)
 
 

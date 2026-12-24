@@ -1267,8 +1267,7 @@ def _forwarded_command(argv: list[str]) -> tuple[int, str] | None:
             index += 1
             continue
         if token.startswith("-"):
-            index += 1
-            continue
+            return None
         if token in LAUNCHER_COMMANDS:
             return None
         return index, token
@@ -1277,13 +1276,18 @@ def _forwarded_command(argv: list[str]) -> tuple[int, str] | None:
 
 def _global_option(argv: list[str], name: str) -> str | None:
     """Read a launcher global option before the command without parsing runtime flags."""
+    value = None
     index = 0
     while index < len(argv):
         token = argv[index]
         if token == name and index + 1 < len(argv):
-            return argv[index + 1]
+            value = argv[index + 1]
+            index += 2
+            continue
         if token.startswith(name + "="):
-            return token.split("=", 1)[1]
+            value = token.split("=", 1)[1]
+            index += 1
+            continue
         if token in LAUNCHER_VALUE_FLAGS:
             index += 2
             continue
@@ -1291,7 +1295,7 @@ def _global_option(argv: list[str], name: str) -> str | None:
             index += 1
             continue
         break
-    return None
+    return value
 
 
 def forward_to_runtime(home: Path, arguments: list[str]) -> int:
