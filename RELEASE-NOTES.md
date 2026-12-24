@@ -28,10 +28,16 @@ one waiting for your approval.
   until the record is restored. This is not tamper-proof against someone who
   also edits Ariadne's run folder.
 - **Rejecting a design direction** keeps the motion and asset rules in the retry.
+- **Upgrading no longer strands work in progress.** A job sheet handed out
+  before the upgrade stays usable; new rules apply from the next sheet.
+- **Fewer requests are given permission to change files by mistake**, such as
+  "So remove the header?" (a question) or "I want the site live on vercel" (a
+  publish wish, which now asks you).
 
 ## Smaller
 
-- `--help` shows 12 commands; `--help-all` lists all of them.
+- `--help` shows the common commands; `python -m ariadne --help-all` lists every
+  work command.
 - The one-line-fix job sheet is about a third of its old size.
 - Design job sheets no longer carry internal bookkeeping or the full privacy text.
 - About 29% less shipped code.

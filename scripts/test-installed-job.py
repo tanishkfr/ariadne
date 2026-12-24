@@ -1777,6 +1777,10 @@ def run_cases(inst: Installed) -> tuple[list[tuple[str, bool, str]], str]:
                 "forwarded migrate --dry-run output did not report the current run:\n"
                 + migrate_result.stdout[-2000:]
             )
+        every_command = inst.launcher("--help-all")
+        require_success(every_command, "launcher-forwarded --help-all")
+        if "record-revision" not in every_command.stdout:
+            raise CaseFailed("--help-all did not list the runtime commands:\n" + every_command.stdout[-2000:])
         doctor_result = inst.launcher("doctor")
         require_success(doctor_result, "installed launcher doctor")
         version = (inst.runtime / "VERSION").read_text(encoding="utf-8").strip()

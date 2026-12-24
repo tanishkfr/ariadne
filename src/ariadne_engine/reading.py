@@ -57,7 +57,9 @@ OUTWARD = _words("buy purchase pay subscribe email tweet post share upload submi
 # After "explain the edit flow and ...", a verb is a second order only if an object opens
 # like one: "and fix it" is, "and delete dialog" names another thing to explain.
 OPENS_OBJECT = _words("a an the some any all each every my our your its this that these those it them "
-                      "me us him her to on for about up out")
+                      "me us him her for about")
+# "add to it" and "turn on the flag" are orders; "add to cart flows" names a thing.
+PARTICLES = _words("to on up out")
 PROBLEMS = _words("bugs errors failures issues problems typos")
 # "upload button is broken" talks about a button; "upload builds" is an order.
 NOUN_USE = re.compile(r"\b(?:is|are|was|were|should|needs?|does|doesn'?t|isn'?t|aren'?t|won'?t|"
@@ -72,6 +74,11 @@ POLITE = re.compile(
     r"i(?:'d| would)?(?: just| only| really)? (?:want|need|like) (?:you )?to|"
     r"help me(?: to)?|let'?s|we (?:need|should|have) to|we should|you should|go ahead and|try to|"
     r"why don'?t (?:you|we))\b[\s,:]*"
+)
+# Only these still make an order of a sentence that ends in "?": "so remove it?" asks.
+REQUEST_OPENER = re.compile(
+    r"\b(?:please|pls|plz|kindly|(?:can|could|would|will) (?:you|u)|would you mind|"
+    r"(?:want|need|like) you to|help me|go ahead and|why don'?t (?:you|we))\b"
 )
 WANT = re.compile(r"^(?:i|we)(?:'d| would)?(?: just| only| really)? (?:want|need|like|love)\s+(?!to\b)")
 # "don't change X" is not an order; "not loading" and "never saves" are complaints.
@@ -164,8 +171,11 @@ WIPED = re.compile(r"(?:\beverything|" + _THE_LOT + r") (?:(?:to |should |must )
 # "i want the site published", "get the newsletter sent"
 SHIPPED = re.compile(
     r"(?:\b(?:get|have|want|need|like)\b.*|\b(?:be|gets?)) "
-    r"(?<!as )(?<!marked )(?:published|deployed|sent|posted|released|shipped|uploaded|emailed|tweeted|online|live)"
-    r"(?=\s*(?:$|[.,!?;]|(?:today|now|tonight|tomorrow|please|asap)\b))|"
+    r"(?<!as )(?<!marked )(?:"
+    # Naming where it goes ("uploaded to s3", "live on vercel") is still publishing.
+    r"(?:published|deployed|posted|released|shipped|uploaded|online|live)(?=\s+(?:to|on)\b)|"
+    r"(?:published|deployed|sent|posted|released|shipped|uploaded|emailed|tweeted|online|live)"
+    r"(?=\s*(?:$|[.,!?;]|(?:today|now|tonight|tomorrow|please|asap)\b)))|"
     r"\b(?:get|have|want|need|like)\b.*\b(?:emailed|tweeted|sent (?:out )?to (?:everyone|everybody|all|my|our))\b"
 )
 
@@ -358,6 +368,7 @@ def read(request: str) -> dict:
             bare, polite = _strip_polite(clause)
             if not bare:
                 continue
+            requested = bool(REQUEST_OPENER.search(clause[: len(clause) - len(bare)]))
             # "how about adding a footer" suggests an order; with "?" it only asks.
             if bare.startswith("how about ") and not sentence.endswith("?"):
                 word, _, rest = bare[len("how about "):].partition(" ")
@@ -367,7 +378,7 @@ def read(request: str) -> dict:
             verb, _, rest = bare.partition(" ")
             # "delete this file?" asks; "can you delete this file?" orders.
             question = bool(QUESTION.match(bare)) and not (polite and verb in VERBS) or (
-                sentence.endswith("?") and not polite and verb in VERBS
+                sentence.endswith("?") and not requested and verb in VERBS
             )
             if NEGATED.match(bare) and not question and not WONDERING.search(bare):
                 if not (STILL_A_COMPLAINT.match(bare) and BROKEN.search(bare)):
@@ -413,7 +424,10 @@ def read(request: str) -> dict:
                     continue
                 mode, family = _command(verb, rest.strip(), sentence)
                 if mode == WRITE and looked and not outright:
-                    opener = rest.partition(" ")[0]
+                    words = rest.split()
+                    if words and words[0] in PARTICLES:
+                        words = words[1:] or ["?"]
+                    opener = words[0] if words else ""
                     if opener and opener not in OPENS_OBJECT and not (verb in FIX and opener in PROBLEMS):
                         continue
                 looked = looked or mode == READ

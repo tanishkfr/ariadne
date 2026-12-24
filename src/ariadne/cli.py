@@ -1195,6 +1195,8 @@ def _forwarded_command(argv: list[str]) -> tuple[int, str] | None:
         if any(token.startswith(flag + "=") for flag in LAUNCHER_VALUE_FLAGS):
             index += 1
             continue
+        if token == "--help-all":  # the runtime's full command list
+            return index, token
         if token.startswith("-"):
             return None
         if token in LAUNCHER_COMMANDS:
@@ -1251,6 +1253,7 @@ def forward_to_runtime(home: Path, arguments: list[str]) -> int:
 def parser() -> argparse.ArgumentParser:
     value = argparse.ArgumentParser(prog="ariadne", description="Install and maintain Ariadne.")
     value.add_argument("--version", action="store_true", help="show the active Ariadne version")
+    value.add_argument("--help-all", action="store_true", help="list every work command")
     value.add_argument("--data-home", help=argparse.SUPPRESS)
     value.add_argument("--skill-home", help=argparse.SUPPRESS)
     value.add_argument("--claude-skill-home", help=argparse.SUPPRESS)

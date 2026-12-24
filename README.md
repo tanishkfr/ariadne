@@ -89,8 +89,8 @@ python examples/01_basic_task.py
 python examples/02_approval_boundary.py
 ```
 
-`python -m ariadne --help` shows the few commands you need; `--help-all` lists
-the rest.
+`python -m ariadne --help` shows the setup commands; `python -m ariadne
+--help-all` lists every work command.
 
 ## What is tested, and what is not
 

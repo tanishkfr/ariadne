@@ -991,6 +991,10 @@ ONLY_ASKING = (
     "Delete this file?",
     "Refactor calc.py?",
     "Add dark mode?",
+    "So remove the header?",
+    "Just delete this file?",
+    "Explain the edit and add to cart flows",
+    "Explain the settings and turn on toggle",
 )
 
 
@@ -1024,6 +1028,9 @@ STOPS_FOR_THE_PERSON = (
     "make it like before",
     "fix that thing",
     "I want the site published",
+    "I want the post uploaded to s3",
+    "I want the site live on vercel",
+    "I want the announcement posted on reddit",
     "I want my app deployed",
     "I want the newsletter sent",
     "I want the database deleted",
@@ -1073,6 +1080,8 @@ def naming_what_goes_is_an_ordinary_change():
             "review the code and fix it", "check the tests and fix failures", "email validation is broken",
             "the upload button is broken", "I want the status shown as published",
             "the app keeps deleting all my files, fix it", "fix the footer without deleting anything",
+            "can you remove the header?", "so, remove the header", "explain the form and clean up the footer",
+            "I want a live preview of the form", "I want the comment posted in the sidebar",
         ):
             plan = tasks.plan(request=request, project=project)
             assert plan["frame"]["stop"] == "" and plan["write_authorization"] == "bounded", (request, plan["frame"])

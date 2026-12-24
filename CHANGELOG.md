@@ -31,6 +31,13 @@ a with/without comparison on a design brief.
 - Design job sheets carry the worker's privacy rules and a short view of the
   records instead of raw bookkeeping. The build sheet adds two finish checks at
   390 and 1440.
+- A job sheet handed out before an upgrade stays usable. Cause: the sheet
+  recorded fingerprints of Ariadne's own rule files, so any release that edited
+  one marked earlier sheets as damaged and stopped the project.
+- Found by the release review: some questions and publish wishes were given
+  permission to change files; `record-revision` could carry a changed signature
+  moment and re-record other documents; `status` called a hand-edited record
+  ready; `python -m ariadne --help-all` did not exist.
 - The release files come out the same whatever line endings the checkout has.
   Cause: two builds of one commit gave different checksums, and a Windows-made
   checksum list cannot be checked with `sha256sum -c` on Mac or Linux.
