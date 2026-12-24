@@ -48,13 +48,20 @@ MAKE = _words("make build create start design write draft record produce generat
               "shoot code develop prepare scaffold")
 JUDGE = _words("review audit assess critique evaluate rate roast inspect")
 PROVE = _words("verify check confirm validate prove test run")
-LOOK = _words("explain tell describe summarise summarize understand walk read look find search "
+LOOK = _words("explain tell describe summarise summarize understand walk read look find search see "
               "investigate analyse analyze compare list teach diagnose profile figure give know learn")
 SHIP = _words("deploy publish ship release push launch send")
 # Also leaves the machine or spends money, but only as an order with an object:
 # "email the client", not "the post editor".
 OUTWARD = _words("buy purchase pay subscribe email tweet post share upload submit")
-OPENS_OBJECT = _words("a an the some my our your this that these those it them me us him her to on for about all")
+# After "explain the edit flow and ...", a verb is a second order only if an object opens
+# like one: "and fix it" is, "and delete dialog" names another thing to explain.
+OPENS_OBJECT = _words("a an the some any all each every my our your its this that these those it them "
+                      "me us him her to on for about up out")
+PROBLEMS = _words("bugs errors failures issues problems typos")
+# "upload button is broken" talks about a button; "upload builds" is an order.
+NOUN_USE = re.compile(r"\b(?:is|are|was|were|should|needs?|does|doesn'?t|isn'?t|aren'?t|won'?t|"
+                      r"can'?t|has|have|looks?|seems?|feels?)\b")
 ALLOW = _words("let allow")
 RESUME = _words("continue resume carry")
 VERBS = FIX | ADD | CHANGE | TIDY | SPEED | RESTYLE | MAKE | JUDGE | PROVE | LOOK | SHIP | RESUME | ALLOW
@@ -62,11 +69,11 @@ VERBS = FIX | ADD | CHANGE | TIDY | SPEED | RESTYLE | MAKE | JUDGE | PROVE | LOO
 POLITE = re.compile(
     r"^(?:please|pls|plz|hey|hi|hello|ok|okay|so|also|and|but|now|then|just|kindly|quickly|"
     r"(?:can|could|would|will) (?:you|u)(?: please| also| just)?|would you mind|"
-    r"i(?:'d| would)? (?:want|need|like) (?:you )?to|i(?:'d| would)? (?:want|need|like) you to|"
+    r"i(?:'d| would)?(?: just| only| really)? (?:want|need|like) (?:you )?to|"
     r"help me(?: to)?|let'?s|we (?:need|should|have) to|we should|you should|go ahead and|try to|"
     r"why don'?t (?:you|we))\b[\s,:]*"
 )
-WANT = re.compile(r"^(?:i|we)(?:'d| would)? (?:want|need|like|love)\s+(?!to\b)")
+WANT = re.compile(r"^(?:i|we)(?:'d| would)?(?: just| only| really)? (?:want|need|like|love)\s+(?!to\b)")
 # "don't change X" is not an order; "not loading" and "never saves" are complaints.
 NEGATED = re.compile(r"^(?:don'?t|do not|never|no need to|without|not)\b")
 STILL_A_COMPLAINT = re.compile(r"^(?:never|not)\b")
@@ -130,29 +137,54 @@ DATED = re.compile(
 # A wish about the look or feel, said as a statement.
 SHOULD_LOOK = re.compile(r"\bshould (?:look|feel)\b")
 
-# An order to wipe work. Always stops for the person, whatever an agent declares.
-_WHOLE = (
-    r"(?:(?:all|every|(?:the )?entire|(?:the )?whole)(?: (?:of )?(?:the|my|our|these|those))?(?: \w+){0,2}? "
-    r"(?:files?|folders?|code|codebase|data|database|records?|users?|accounts?|posts?|photos?|pictures?|pages?|"
-    r"history|project|repo(?:sitory)?|site|website|app|work|content|customers?|orders?|messages?|emails?|"
-    r"branch(?:es)?|commits?|stuff|things?)|"
+# An order to wipe work. Always stops for the person, whatever an agent declares, so it
+# is read broadly: a false alarm costs one question.
+_THE_LOT = (
+    r"(?:(?:all|every|(?:the )?entire|(?:the )?whole)(?: (?:of )?(?:the|my|our|these|those))?(?: \w+(?:'s)?){0,2}? "
+    r"(?:files?|folders?|code|codebase|data|database|tables?|rows?|records?|users?|accounts?|posts?|photos?|"
+    r"pictures?|pages?|history|project|repo(?:sitory)?|site|website|app|work|content|customers?|orders?|"
+    r"messages?|emails?|branch(?:es)?|commits?|stuff|things?)|"
     r"(?:the|my|our|this) (?:database|db|data|codebase|repo(?:sitory)?|project|folder|history|files|site|website|"
     r"app|account|work))"
-    r"(?=\s*(?:$|[.,!?;]|(?:and|but|then|please|now|completely|entirely|in|from|on|of|inside|under|so)\b))"
 )
+_WHOLE = _THE_LOT + r"(?=\s*(?:$|[.,!?;]|(?:and|but|then|please|now|completely|entirely|in|from|on|of|inside|under|so|with)\b))"
 DESTRUCTIVE = re.compile(
     r"(?:(?:you (?:can|may) |time to |feel free to |go (?:and )?)?"
-    r"(?:(?:wipe|nuke|purge|destroy|erase|factory[- ]reset|force[- ]push|rm -rf)\b|"
-    r"(?:delete|remove|drop|clear|reset|trash|empty|overwrite|throw away|scrap|bin) "
+    r"(?:\b(?:wip(?:e|es|ing)|nuk(?:e|es|ing)|purg(?:e|es|ing)|destroy(?:s|ing)?|eras(?:e|es|ing)|"
+    r"factory[- ]reset|force[- ]push|rm -rf)\b|"
+    r"\b(?:delet(?:e|es|ing)|remov(?:e|es|ing)|drop(?:s|ping)?|clear(?:s|ing)?|reset(?:s|ting)?|trash(?:ing)?|"
+    r"empty(?:ing)?|overwrit(?:e|es|ing)|throw(?:ing)? away|scrap(?:ping)?|bin(?:ning)?) "
     r"(?:out )?(?:everything\b|(?:it|them|this|that) all\b|all of (?:it|them|this|that)\b|" + _WHOLE + r")|"
-    r"throw (?:it |them |this )?(?:all |everything )?away\b))|"
+    r"\bthrow (?:it |them |this )?(?:all |everything )?away\b))|"
     r".*\beverything (?:gone|deleted|wiped|removed|erased)\b"
 )
+# "i want the database deleted", "the files should be wiped"
+WIPED = re.compile(r"(?:\beverything|" + _THE_LOT + r") (?:(?:to |should |must )?(?:be|get) )?"
+                   r"(?:deleted|removed|wiped|erased|cleared|dropped|destroyed|purged)\b")
+# "i want the site published", "get the newsletter sent"
+SHIPPED = re.compile(
+    r"(?:\b(?:get|have|want|need|like)\b.*|\b(?:be|gets?)) "
+    r"(?<!as )(?<!marked )(?:published|deployed|sent|posted|released|shipped|uploaded|emailed|tweeted|online|live)"
+    r"(?=\s*(?:$|[.,!?;]|(?:today|now|tonight|tomorrow|please|asap)\b))|"
+    r"\b(?:get|have|want|need|like)\b.*\b(?:emailed|tweeted|sent (?:out )?to (?:everyone|everybody|all|my|our))\b"
+)
+
+
+def _orders_wipe(bare: str, sentence: str) -> bool:
+    if DESTRUCTIVE.match(bare):
+        return True
+    if BROKEN.search(sentence):  # "the app keeps deleting all my files" reports a fault
+        return False
+    found = DESTRUCTIVE.search(bare) or WIPED.search(bare)
+    return bool(found) and not re.search(r"(?:without|not|never|n't|stop|prevent|avoid)\s*$", bare[:found.start()])
+
+
 # Points back at a talk this request does not carry.
 EARLIER = re.compile(
-    r"\b(?:(?:like|as|same as) (?:we|you|i) (?:said|discussed|talked about|mentioned|agreed|did|described|asked)|"
+    r"\b(?:(?:like|as|same as) (?:we|you|i) (?:said|discussed|talked about|mentioned|agreed|did|described|asked|suggested)|"
+    r"how (?:it|this|that|things?) (?:was|were|looked|used to be) (?:before|earlier|yesterday|last time)|"
     r"(?:what|the (?:thing|one|stuff|change|idea|fix|version|way)s?) (?:that )?(?:we|you|i) "
-    r"(?:said|discussed|talked about|were (?:talking|discussing)|mentioned|agreed|"
+    r"(?:said|discussed|talked about|were (?:talking|discussing)|mentioned|agreed|suggested|recommended|proposed|"
     r"(?:did|asked(?: for)?) (?:before|earlier|yesterday|last time))|"
     r"(?:like|as|same (?:thing |way )?as) (?:before|last time|earlier|yesterday)|"
     r"(?:that|the) other (?:thing|one|stuff)|(?:that|the) (?:thing|one|stuff) (?:from )?(?:before|earlier|yesterday|last time)|"
@@ -188,7 +220,7 @@ VISUAL = LOOKS | SITES | _words(
 ANAPHOR = ("it", "this", "that", "things")
 OPINION = _words("review audit critique feedback opinion thoughts check")
 # Wanting one of these is wanting to be told something.
-TOLD = OPINION | _words("explanation summary report walkthrough answer advice overview idea ideas")
+TOLD = OPINION | _words("explanation summary report walkthrough answer advice overview idea ideas list breakdown")
 PLACED = re.compile(r"^(?:on|under|above|below|next to|beside)\b")
 CUT = re.compile(
     r"\b(?:for|about|of|with|to|in|on|at|from|that|which|so|using|where|when|because|into|like|as|by)\b"
@@ -321,6 +353,7 @@ def read(request: str) -> dict:
     for sentence in (part for part in re.split(r"(?<=[.!?;])\s+", text) if part):
         asked = False
         why = False
+        looked = False
         for clause in _clauses(sentence):
             bare, polite = _strip_polite(clause)
             if not bare:
@@ -332,7 +365,10 @@ def read(request: str) -> dict:
                 if word != stem:
                     bare, polite = f"{stem if stem in VERBS else stem + 'e'} {rest}", True
             verb, _, rest = bare.partition(" ")
-            question = bool(QUESTION.match(bare)) and not (polite and verb in VERBS)
+            # "delete this file?" asks; "can you delete this file?" orders.
+            question = bool(QUESTION.match(bare)) and not (polite and verb in VERBS) or (
+                sentence.endswith("?") and not polite and verb in VERBS
+            )
             if NEGATED.match(bare) and not question and not WONDERING.search(bare):
                 if not (STILL_A_COMPLAINT.match(bare) and BROKEN.search(bare)):
                     continue
@@ -342,17 +378,18 @@ def read(request: str) -> dict:
                 why = why or bare.startswith(("why", "what's wrong", "whats wrong"))
                 continue
             outright = bool(OUTRIGHT.search(clause))
-            if DESTRUCTIVE.match(bare) and not (asked and not outright):
-                destructive = True
+            if not (asked and not outright):
+                destructive = destructive or _orders_wipe(bare, sentence)
+                if SHIPPED.search(bare) and not BROKEN.search(sentence):
+                    orders.append((LEAVE, ""))
+                    continue
             want = WANT.match(bare)
             if want:
                 wanted = bare[want.end():]
                 head, definite, tail = _head(wanted)
                 if asked and not outright:
                     continue
-                if re.match(r"(?:published|deployed|sent|posted|released|online|live)\b", tail):
-                    orders.append((LEAVE, ""))
-                elif head in TOLD:
+                if head in TOLD:
                     orders.append((READ, "audit" if head in OPINION else "research"))
                 elif head and head != "help":
                     if definite or tail.startswith("to be"):
@@ -364,7 +401,9 @@ def read(request: str) -> dict:
             if verb == "do":
                 verb = "give"
             resumes = verb in ("keep", "pick") and rest.startswith(("going", "working", "up"))
-            outward = verb in OUTWARD and rest.partition(" ")[0] in OPENS_OBJECT
+            outward = bool(rest) and verb in OUTWARD and not (
+                NOUN_USE.search(rest) or BROKEN.search(bare) or SLOW.search(bare) or DATED.search(bare)
+            )
             # "let me think" asks for nothing.
             asks_leave = verb in ALLOW and rest.partition(" ")[0] in ("me", "us")
             if (verb in VERBS or resumes or outward) and not asks_leave and not STATEMENT.match(bare):
@@ -373,6 +412,11 @@ def read(request: str) -> dict:
                 if asked and not outright and not fixes:
                     continue
                 mode, family = _command(verb, rest.strip(), sentence)
+                if mode == WRITE and looked and not outright:
+                    opener = rest.partition(" ")[0]
+                    if opener and opener not in OPENS_OBJECT and not (verb in FIX and opener in PROBLEMS):
+                        continue
+                looked = looked or mode == READ
                 orders.append((mode, family))
                 # "explain how to add it and switch it on": the rest is asked about.
                 if mode == READ and re.search(r"\b(?:how|what|whether|if|why|where)\b", rest):

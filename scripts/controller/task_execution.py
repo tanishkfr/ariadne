@@ -420,13 +420,26 @@ def ingest_task_return(
     ingest operation as refused, so the task does not go on reading as if a
     worker were still running.
     """
+    def open_workers() -> list[dict]:
+        return EXECUTION.open_executions(state, role="implementer", task_id=entry["id"])
+
+    already_open = {str(item.get("execution_id", "")) for item in open_workers()}
     try:
         return _checked_task_return(run_root, state, entry, packet, text, **options)
     except RuntimeError_ as exc:
+        # An execution opened only to judge this return ends with the refusal.
+        # Left open it reads as a worker still running and jams the next return.
+        for item in open_workers():
+            if str(item.get("execution_id", "")) not in already_open:
+                EXECUTION.abandon(
+                    state, str(item.get("execution_id", "")), source="interrupted",
+                    evidence=[f"the return for {entry['id']} was refused"], detail=str(exc),
+                )
         manifest = json.loads(read(packet / TRANSPORT.MANIFEST_NAME))
         task = TASKX.find_task_for_packet(state, str((manifest.get("worker") or {}).get("task_id", "")))
         attempt = TASKX.attempt_for(task, entry["id"]) if task is not None else None
         if attempt is None or str(attempt.get("state")) not in ("prepared", "running"):
+            write_state(run_root, state)
             raise
         operation = TASKX.started_operation(task, "ingest-return") or TASKX.begin_operation(
             task, kind="ingest-return", attempt_id=str(attempt.get("attempt_id", "")),

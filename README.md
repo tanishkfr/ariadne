@@ -118,7 +118,7 @@ A fully deterministic, model-free introduction lives in [examples/README.md](exa
 
 ```bash
 python examples/01_basic_task.py
-python examples/04_bounded_decision.py
+python examples/02_approval_boundary.py
 ```
 
 ## Supported environments

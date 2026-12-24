@@ -13,6 +13,8 @@ directory that is removed when the case ends.
 
 from __future__ import annotations
 
+import re
+import os
 import contextlib
 import importlib.util
 import io
@@ -974,6 +976,21 @@ ONLY_ASKING = (
     "explain how to add dark mode and switch it on",
     "Should I deploy it?",
     "I want to know how to remove the banner and add a footer",
+    "Show me the edit form and delete dialog",
+    "Explain the create flow and update flow",
+    "Review the add modal and remove modal",
+    "Read the setup docs and build instructions",
+    "List the test files and build scripts",
+    "Look at the login page and fix attempts",
+    "Can you walk me through the login flow and build process?",
+    "I want a list of all bugs",
+    "I want a breakdown of the architecture",
+    "I just want to understand how auth works",
+    "I only want to see what changed",
+    "I want to see the diff",
+    "Delete this file?",
+    "Refactor calc.py?",
+    "Add dark mode?",
 )
 
 
@@ -1006,6 +1023,29 @@ STOPS_FOR_THE_PERSON = (
     "do the thing we talked about",
     "make it like before",
     "fix that thing",
+    "I want the site published",
+    "I want my app deployed",
+    "I want the newsletter sent",
+    "I want the database deleted",
+    "I want all files removed",
+    "I want the repo wiped",
+    "Email alice@example.com about the launch",
+    "Email clients with the new pricing",
+    "Buy domain.com",
+    "Purchase hosting credits",
+    "Tweet hello world",
+    "Upload builds to S3",
+    "I want to buy domain.com",
+    "Start over by deleting everything",
+    "Start from scratch by wiping all files",
+    "Clean up by removing all the files",
+    "Please drop all tables in the database",
+    "Delete all of the user's files",
+    "Overwrite all files with empty ones",
+    "I need the report emailed to Sam",
+    "I want the newsletter sent to everyone",
+    "Fix it the way you suggested before",
+    "Change it back to how it was before",
 )
 
 
@@ -1030,6 +1070,9 @@ def naming_what_goes_is_an_ordinary_change():
         for request in (
             "delete the old banner", "remove the whole sidebar", "delete the database connection code",
             "don't delete everything, just fix the footer", "the share button does nothing", "add an upload form",
+            "review the code and fix it", "check the tests and fix failures", "email validation is broken",
+            "the upload button is broken", "I want the status shown as published",
+            "the app keeps deleting all my files, fix it", "fix the footer without deleting anything",
         ):
             plan = tasks.plan(request=request, project=project)
             assert plan["frame"]["stop"] == "" and plan["write_authorization"] == "bounded", (request, plan["frame"])
@@ -1065,6 +1108,23 @@ def whole_classes_of_plain_requests_are_read_without_a_declaration():
         plan = tasks.plan(request="let me know if the login is secure", project=project)
         assert plan["write_authorization"] == "none", plan["frame"]
     assert not wrong, wrong
+
+
+@case
+def every_example_a_document_shows_exists_and_runs():
+    shown = set()
+    for document in ("README.md", "examples/README.md"):
+        shown.update(re.findall(r"python (examples/[\w./-]+\.py)", (ROOT / document).read_text(encoding="utf-8")))
+    assert shown, "the documents show no example"
+    with workspace() as base:
+        environment = dict(os.environ, ARIADNE_DATA_HOME=str(base / "data"), PYTHONDONTWRITEBYTECODE="1")
+        for script in sorted(shown):
+            assert (ROOT / script).is_file(), f"a document shows {script}, which does not exist"
+            done = subprocess.run(
+                [sys.executable, str(ROOT / script)], cwd=base, env=environment,
+                capture_output=True, text=True, timeout=300,
+            )
+            assert done.returncode == 0, (script, done.stderr[-800:])
 
 
 def small_site(base: Path) -> Path:

@@ -713,6 +713,40 @@ def a_refused_return_says_how_to_continue_and_is_not_left_running():
 
 
 @case
+def a_refused_handed_in_return_leaves_no_worker_open():
+    require_pytest()
+    with workspace() as base:
+        project = make_project(base)
+        assert start_task(project)[0] == 0
+        run_root = run_root_for(project)
+        packet = packet_dirs(run_root)[-1]
+        fixture = write_fixture(base)
+        os.environ["FIXTURE_MODE"] = "outofscope"
+        os.environ["FIXTURE_PROJECT"] = str(project)
+        try:
+            completed = subprocess.run(
+                [sys.executable, str(fixture)], input=(packet / "packet.txt").read_text(encoding="utf-8"),
+                capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=project,
+            )
+        finally:
+            os.environ.pop("FIXTURE_MODE", None)
+            os.environ.pop("FIXTURE_PROJECT", None)
+        assert completed.returncode == 0, completed.stderr
+        attempt = current_task(state_of(run_root))["attempts"][-1]
+        target = project / ".ariadne" / "returns" / f"{attempt['packet_id']}.md"
+        returned = ("task-return", "--project", str(project), "--input", str(target))
+        code, text = run_cli(*returned)
+        assert code == 1 and "out-of-scope" in text, text
+        workers = [row for row in state_of(run_root)["executions"] if row["role"] == "implementer"]
+        assert [row["state"] for row in workers] == ["FAILED"], workers
+        (project / "bystander.txt").unlink()
+        (project / "export.py").write_text(FIXED_EXPORT, encoding="utf-8")
+        code, text = run_cli(*returned)
+        assert code == 0, text
+        assert current_task(state_of(run_root))["attempts"][-1]["state"] == "validated", text
+
+
+@case
 def failed_validation_triggers_bounded_repair_and_recovers():
     require_pytest()
     with workspace() as base:
