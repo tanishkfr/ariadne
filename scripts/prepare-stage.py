@@ -1647,7 +1647,8 @@ def plan_sources(stage: str, project: Path, args: argparse.Namespace) -> list[di
 
     def add(label: str, path: Path, kind: str, bucket: str, *, required: bool, removable: bool = False,
             absent_reason: str = "", selection_reason: str = "", selectable: bool = False,
-            requires: str = "", declared_name: str = "", deliverable: bool | None = None) -> None:
+            requires: str = "", declared_name: str = "", deliverable: bool | None = None,
+            transform: str = "") -> None:
         path = Path(path)
         deliverable = path.is_file() if deliverable is None else (bool(deliverable) and path.is_file())
         candidates.append({
@@ -1668,19 +1669,30 @@ def plan_sources(stage: str, project: Path, args: argparse.Namespace) -> list[di
             "selection_reason": selection_reason,
             "selectable": selectable,
             "requires": requires,
+            "transform": transform,
         })
 
     for name in spec["project_inputs"]:
-        add(name, project / name, "project", "project", required=True, declared_name=name)
+        transform = "creative-operations" if name == ".ariadne/creative-operations.json" else ""
+        add(
+            name, project / name, "project", "project", required=True,
+            declared_name=name, transform=transform,
+        )
     for name in spec.get("optional_project_inputs", []):
+        transform = "creative-evidence" if name == ".ariadne/creative-evidence.json" else ""
         add(
             name, project / name, "project-runtime", "optional", required=False, removable=True,
             absent_reason="OPTIONAL_NOT_SELECTED", declared_name=name,
             selection_reason=f"{name} absent â€” legacy creative provenance remains explicitly untracked",
             requires="creative" if name.endswith("creative-evidence.json") else "",
+            transform=transform,
         )
     for name in spec["canonical_inputs"]:
-        add(name, ROOT / name, "canonical", "canonical", required=True, declared_name=name)
+        transform = "privacy-rules" if name == "docs/policies/PRIVACY-POLICY.md" else ""
+        add(
+            name, ROOT / name, "canonical", "canonical", required=True,
+            declared_name=name, transform=transform,
+        )
 
     selected_skills: set[str] = set()
     creative_path = project / ".ariadne" / "creative-evidence.json"
@@ -1797,6 +1809,189 @@ def method_digest(text: str) -> str:
     return "\n".join(lines)
 
 
+def worker_privacy_rules(text: str) -> str:
+    """Only the short worker rules section; the whole policy if it is absent."""
+    body = markdown_section(text, "Rules a worker follows")
+    if not body:
+        return text
+    return "## Rules a worker follows\n\n" + body
+
+
+def compact_creative_evidence(value: dict) -> str:
+    """Compact worker view of creative-evidence.json without bookkeeping."""
+    if not isinstance(value, dict):
+        raise PacketError("creative evidence is malformed")
+    lines = [
+        "Creative evidence (compact view; full record: .ariadne/creative-evidence.json)",
+        f"Depth: {value.get('research_depth') or 'not recorded'}",
+    ]
+    skills = [
+        item for item in value.get("skills") or []
+        if isinstance(item, dict) and item.get("selected")
+    ]
+    lines.append("Selected skills:")
+    if skills:
+        for item in skills:
+            lines.append(f"- {item.get('name', '?')}: {item.get('state') or 'not recorded'}")
+    else:
+        lines.append("- none")
+    lines.append("Capability plan:")
+    plan = [item for item in value.get("capability_plan") or [] if isinstance(item, dict)]
+    if plan:
+        for item in plan:
+            text = (
+                f"- {item.get('id', '?')} ({item.get('capability', '')}): "
+                f"{item.get('action', '') or 'not recorded'}"
+            )
+            candidates = [str(entry) for entry in item.get("candidates") or []]
+            if candidates:
+                text += f"; candidates: {', '.join(candidates)}"
+            rejected = [
+                f"{entry.get('id')} ({entry.get('reason')})"
+                for entry in item.get("rejected") or []
+                if isinstance(entry, dict) and entry.get("id")
+            ]
+            if rejected:
+                text += f"; rejected: {', '.join(rejected)}"
+            lines.append(text)
+    else:
+        needs = (value.get("assessment") or {}).get("capability_needs") or []
+        needs = [item for item in needs if isinstance(item, dict)]
+        if needs:
+            for item in needs:
+                lines.append(
+                    f"- {item.get('id', '?')} ({item.get('capability', '')}): action not recorded"
+                )
+        else:
+            lines.append("- none")
+    lines.append("References:")
+    references = [item for item in value.get("references") or [] if isinstance(item, dict)]
+    if references:
+        for item in references:
+            lines.append(
+                f"- {item.get('id', '?')} | source: {item.get('source', '') or 'not recorded'}"
+                f" | borrow: {item.get('borrow', '') or 'not recorded'}"
+                f" | reject: {item.get('reject', '') or 'not recorded'}"
+            )
+    else:
+        lines.append("- none")
+    lines.append("Resources:")
+    resources = [item for item in value.get("resources") or [] if isinstance(item, dict)]
+    if resources:
+        for item in resources:
+            lines.append(
+                f"- {item.get('id', '?')} ({item.get('name', '')}, {item.get('category', '')}): "
+                f"{item.get('decision', '') or 'not recorded'} "
+                f"[{item.get('claim_status', '') or 'not recorded'}]"
+                f" — {item.get('provides', '') or 'no description'}"
+            )
+    else:
+        lines.append("- none")
+    lines.append("Decisions:")
+    decisions = [item for item in value.get("decisions") or [] if isinstance(item, dict)]
+    if decisions:
+        for item in decisions:
+            lines.append(
+                f"- {item.get('id', '?')}: {item.get('decision', '') or 'not recorded'}"
+                f" [basis: {item.get('basis', '') or 'not recorded'},"
+                f" claim: {item.get('claim_status', '') or 'not recorded'},"
+                f" status: {item.get('status', '') or 'not recorded'}]"
+            )
+    else:
+        lines.append("- none")
+    lines.append("Directions:")
+    directions = [item for item in value.get("directions") or [] if isinstance(item, dict)]
+    if directions:
+        for item in directions:
+            lines.append(
+                f"- {item.get('id', '?')}: {item.get('thesis', '') or 'not recorded'}"
+                f" | mechanism: {item.get('mechanism', '')}"
+                f" | experience: {item.get('experience', '')}"
+                f" | status: {item.get('status', '')}"
+            )
+    else:
+        lines.append("- none")
+    return "\n".join(lines)
+
+
+def compact_creative_operations(value: dict) -> str:
+    """Compact worker view: requirements and recorded evidence without bookkeeping."""
+    if not isinstance(value, dict):
+        raise PacketError("creative operations evidence is malformed")
+    lines = [
+        "Creative operations (compact view)",
+        "The full record is .ariadne/creative-operations.json and is changed only with record-operations, never by hand.",
+        "Requirements:",
+    ]
+    requirements = [item for item in value.get("requirements") or [] if isinstance(item, dict)]
+    if requirements:
+        for item in requirements:
+            viewports = item.get("viewports") or []
+            view_text = ",".join(str(viewport) for viewport in viewports) if viewports else "all"
+            lines.append(
+                f"- {item.get('id', '?')}: {item.get('kind', '') or 'unknown kind'},"
+                f" priority {item.get('priority', '?')}, viewports {view_text},"
+                f" evidence kind {item.get('expected_evidence_kind', '') or 'screenshot'}"
+                f" | decision: {item.get('decision', '') or 'not recorded'}"
+                f" | implementation_requirement: {item.get('implementation_requirement', '') or 'not recorded'}"
+            )
+    else:
+        lines.append("- none")
+    lines.append("Implementations:")
+    implementations = [item for item in value.get("implementations") or [] if isinstance(item, dict)]
+    if implementations:
+        for item in implementations:
+            lines.append(
+                f"- {item.get('requirement_id', '?')}: {item.get('status', '') or 'unknown status'}"
+                f" — {item.get('summary', '') or 'no summary'}"
+            )
+    else:
+        lines.append("- none")
+    lines.append("Visual evidence:")
+    visual = [item for item in value.get("visual_evidence") or [] if isinstance(item, dict)]
+    if visual:
+        for item in visual:
+            viewport = item.get("viewport")
+            lines.append(
+                f"- {item.get('id', '?')} ({item.get('requirement_id', '?')}):"
+                f" {item.get('level', '') or 'unknown level'}"
+                f" / {item.get('kind', '') or 'unknown kind'},"
+                f" viewport {viewport if viewport is not None else 'not recorded'}"
+                f" — {item.get('observation', '') or 'no observation'}"
+            )
+    else:
+        lines.append("- none")
+    lines.append("Drift:")
+    drift = [item for item in value.get("drift_findings") or [] if isinstance(item, dict)]
+    if drift:
+        for item in drift:
+            text = (
+                f"- {item.get('id', '?')} ({item.get('requirement_id', '?')}):"
+                f" {item.get('state', '') or 'unknown state'}"
+                f" — {item.get('what_changed', '') or 'nothing recorded'}"
+            )
+            if item.get("recommendation"):
+                text += f" | recommendation: {item.get('recommendation')}"
+            lines.append(text)
+    else:
+        lines.append("- none")
+    lines.append("Latest creative review:")
+    reviews = [item for item in value.get("creative_reviews") or [] if isinstance(item, dict)]
+    if reviews:
+        latest = reviews[-1]
+        lines.append(
+            f"- {latest.get('id', '?')} (iteration: {latest.get('iteration', '') or 'not recorded'}):"
+            f" strongest: {latest.get('strongest', '') or 'not recorded'};"
+            f" weakest: {latest.get('weakest', '') or 'not recorded'};"
+            f" biggest risk: {latest.get('biggest_risk', '') or 'not recorded'};"
+            f" highest-value improvement: {latest.get('highest_value_improvement', '') or 'not recorded'};"
+            f" do not change: {latest.get('do_not_change', '') or 'not recorded'}"
+        )
+    else:
+        lines.append("- none")
+    return "\n".join(lines)
+
+
 def materialise_sources(
     candidates: list[dict],
     context_plan: dict | None = None,
@@ -1843,6 +2038,18 @@ def materialise_sources(
         if candidate.get("unquoted"):  # explanatory notes go; every section and marker stays
             content = re.sub(r"(?m)^>.*(?:\n|$)", "", content)
             content = re.sub(r"\n{3,}", "\n\n", content)
+        if candidate.get("transform") == "privacy-rules":
+            content = worker_privacy_rules(content)
+        elif candidate.get("transform") == "creative-evidence":
+            try:
+                content = compact_creative_evidence(json.loads(content))
+            except json.JSONDecodeError as exc:
+                raise PacketError(f"creative evidence is malformed: {exc}") from exc
+        elif candidate.get("transform") == "creative-operations":
+            try:
+                content = compact_creative_operations(json.loads(content))
+            except json.JSONDecodeError as exc:
+                raise PacketError(f"creative operations evidence is malformed: {exc}") from exc
         entry = source_entry(
             str(candidate["label"]), source_path, str(candidate["kind"]), content,
             reuse=reuse_entry, context_reason=reason,

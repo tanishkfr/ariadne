@@ -1750,6 +1750,7 @@ def run_cases(inst: Installed) -> tuple[list[tuple[str, bool, str]], str]:
 
     def creative_case():
         detail = run_creative_job(inst, inst.workspace)
+        notes.append("creative sheet packet bytes: " + json.dumps(detail["bytes"], sort_keys=True))
         return f"stages {detail['packets']} packet bytes {detail['bytes']} restart {detail['restart']}"
 
     def forwarded_case():

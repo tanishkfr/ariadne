@@ -43,6 +43,8 @@
 | 23 | INP | | <n>ms |
 | 24 | JS gzipped | | <n>KB vs budget |
 | 25 | Largest image | | <n>KB |
+| 26 | Finish check: no decoration crosses a letter at 390 and 1440 | | <what you saw at both widths> |
+| 27 | Finish check: no fixed or sticky bar covers content or repeats a button at 390 and 1440 | | <what you saw at both widths> |
 
 ---
 

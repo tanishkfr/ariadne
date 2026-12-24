@@ -148,6 +148,12 @@ RULES
    scope, stop on a conflict or dangerous action, and use at most the stated
    routine repair attempts. Do not invent acceptance criteria.
 
+FINISH CHECKS
+At 390 and 1440 wide, look at the rendered page and record both results in
+QA.md:
+1. No decoration (rule, stitch, shape, or image) crosses a letter.
+2. No fixed or sticky bar covers content or repeats a button already on screen.
+
 IF THE DESIGN CANNOT BE BUILT AS SPECIFIED
 Do not substitute something easier. Raise:
 

@@ -61,6 +61,139 @@ def self_test() -> int:
     )
     case("missing selected S3 skill transport fails", bool(repository_contract_problems(changed)))
 
+    privacy_rules = globals().get("worker_privacy_rules")
+    rules_source = (
+        "# PRIVACY POLICY\n\n"
+        "## Rules a worker follows\n\n"
+        "- Keep secrets out.\n"
+        "- Check git status before staging.\n\n"
+        "## 1. The separation\n\n"
+        "Private body that stays out of worker sheets.\n"
+    )
+    case(
+        "worker privacy rules deliver only the rules section",
+        bool(privacy_rules)
+        and privacy_rules(rules_source)
+        == "## Rules a worker follows\n\n- Keep secrets out.\n- Check git status before staging.",
+    )
+    case(
+        "worker privacy rules fall back to the whole file when the section is missing",
+        bool(privacy_rules)
+        and privacy_rules("# PRIVACY POLICY\n\nNo rules section.\n")
+        == "# PRIVACY POLICY\n\nNo rules section.\n",
+    )
+
+    compact_evidence = globals().get("compact_creative_evidence")
+    creative_sample = {
+        "research_depth": "standard",
+        "capability_plan": [{
+            "id": "capability-1", "capability": "clipboard", "action": "native-platform",
+            "candidates": ["Clipboard API"], "rejected": [{"id": "clip-lib", "reason": "extra dependency"}],
+            "install_authority": "none — human G2 required",
+        }],
+        "skills": [
+            {
+                "name": "intake", "stage": "S1", "selected": True, "state": "completed",
+                "history": [{
+                    "state": "completed", "recorded_at": "2026-01-01T00:00:00+00:00",
+                    "output": {"path": "/abs/project/PROJECT.md", "sha256": "a" * 64},
+                }],
+            },
+            {"name": "social-strategy", "stage": "optional", "selected": False, "state": "skipped", "history": []},
+        ],
+        "references": [{
+            "id": "ref-1", "source": "https://example.test/ref", "state": "inspected",
+            "borrow": "the grid rhythm", "reject": "the colour", "why_it_matters": "rhythm",
+            "evidence": {"path": "/abs/project/page.html", "sha256": "b" * 64},
+        }],
+        "resources": [{
+            "id": "res-1", "name": "Platform observer", "category": "browser-api",
+            "decision": "use", "claim_status": "SUPPORTED", "provides": "active section",
+            "artifact": {"path": "/abs/project/RESEARCH.md", "sha256": "c" * 64},
+        }],
+        "decisions": [{
+            "id": "dec-1", "decision": "Use one line", "principle": "single gesture",
+            "basis": "thesis", "claim_status": "SUPPORTED", "status": "proposed", "gate": "pending",
+            "artifact": {"path": "/abs/project/DESIGN.md", "sha256": "d" * 64},
+        }],
+        "directions": [{
+            "id": "dir-1", "thesis": "A speaking line makes sound visible.",
+            "mechanism": "line crosses boundary", "experience": "page answers only while speaking",
+            "status": "selected",
+        }],
+    }
+    evidence_text = compact_evidence(creative_sample) if compact_evidence else ""
+    case(
+        "compact creative evidence covers depth, skills, capability, references, resources, decisions and directions",
+        bool(compact_evidence)
+        and all(token in evidence_text for token in (
+            "Depth: standard", "intake: completed", "capability-1", "native-platform",
+            "https://example.test/ref", "the grid rhythm", "the colour",
+            "Platform observer", "Use one line", "A speaking line makes sound visible.",
+        )),
+    )
+    case(
+        "compact creative evidence carries no digest, absolute path, timestamp or history",
+        bool(compact_evidence)
+        and "a" * 64 not in evidence_text
+        and "/abs/project" not in evidence_text
+        and "sha256" not in evidence_text.lower()
+        and "recorded_at" not in evidence_text
+        and "2026-01-01" not in evidence_text
+        and "history" not in evidence_text.lower(),
+    )
+
+    compact_operations = globals().get("compact_creative_operations")
+    operations_sample = {
+        "requirements": [{
+            "id": "design-thesis", "kind": "thesis", "priority": 1, "viewports": [],
+            "expected_evidence_kind": "screenshot", "decision": "A line makes sound visible.",
+            "implementation_requirement": "The rendered experience must show it.",
+            "design_source": {"path": "/abs/project/DESIGN.md", "sha256": "e" * 64, "anchor": "A line"},
+        }],
+        "implementations": [{
+            "requirement_id": "design-thesis", "status": "implemented",
+            "summary": "Rendered line in page.tsx",
+            "source": {"path": "/abs/project/page.tsx", "sha256": "f" * 64},
+            "recorded_at": "2026-01-01T00:00:00+00:00",
+        }],
+        "visual_evidence": [{
+            "id": "v1", "requirement_id": "design-thesis", "level": "observed", "kind": "interaction",
+            "viewport": 375, "observation": "The line remains legible.",
+            "evidence": {"path": "/abs/shot.png", "sha256": "1" * 64},
+        }],
+        "drift_findings": [{
+            "id": "d1", "requirement_id": "design-thesis", "state": "approved",
+            "what_changed": "Nothing material.", "recommendation": "Preserve.",
+        }],
+        "creative_reviews": [{
+            "id": "review-1", "iteration": "yes", "strongest": "Strong line.",
+            "weakest": "Weak edge.", "biggest_risk": "Over-decoration.",
+            "highest_value_improvement": "Tighten the edge.",
+            "do_not_change": "Typography.",
+        }],
+    }
+    operations_text = compact_operations(operations_sample) if compact_operations else ""
+    case(
+        "compact creative operations covers requirements and recorded evidence in one line each",
+        bool(compact_operations)
+        and all(token in operations_text for token in (
+            "design-thesis", "thesis", "priority 1", "screenshot",
+            "A line makes sound visible.", "The rendered experience must show it.",
+            "Rendered line in page.tsx", "The line remains legible.",
+            "Nothing material.", "Tighten the edge.", "record-operations", "never by hand",
+        )),
+    )
+    case(
+        "compact creative operations carries no bookkeeping, absolute path or timestamp",
+        bool(compact_operations)
+        and "sha256" not in operations_text.lower()
+        and "/abs/" not in operations_text
+        and "recorded_at" not in operations_text
+        and "2026-01-01" not in operations_text
+        and "history" not in operations_text.lower(),
+    )
+
     # --- The permitted-scope authorization contract -------------------------
     # The 2.3C acceptance run's S4B block: the plan and the permitted table
     # agreed, the worker did what the stage required, and validation refused
