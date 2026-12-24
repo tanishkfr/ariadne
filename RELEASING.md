@@ -11,8 +11,15 @@ none of them is waivable.
 2. Confirm [LICENSE](LICENSE) and package metadata still declare the
    human-approved Apache-2.0 licence.
 3. Update the single authoritative [VERSION](VERSION) and [CHANGELOG.md](CHANGELOG.md).
-4. Start from a clean tracked worktree and run the complete validation recorded
-   in the current private readiness report. The AR-221 design-execution fixture
+4. Start from a clean tracked worktree and run the full check, which must pass:
+
+   ```bash
+   python scripts/checks.py --full
+   ```
+
+   While working, `python scripts/checks.py` is the everyday check: every suite
+   except the ones that break the code on purpose. Either way, anything recorded
+   in the current private readiness report still applies. The AR-221 design-execution fixture
    needs its devDependencies installed once, offline, from the local npm cache:
 
    ```bash

@@ -779,6 +779,8 @@ def main(argv: list[str]) -> int:
     failures = 0
     executed = 0
     for fn in CASES:
+        if failures and os.environ.get("ARIADNE_STOP_AT_FIRST_FAILURE"):
+            break  # a mutation run only asks whether the suite goes red
         if selected and fn.__name__ not in selected:
             continue
         executed += 1

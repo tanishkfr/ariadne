@@ -27,6 +27,7 @@ remains AR-222's rendered negative case.
 
 from __future__ import annotations
 
+import os
 import json
 import sys
 import tempfile
@@ -639,6 +640,8 @@ def beacon_ar222_evidence_is_preserved_as_a_negative_case():
 def run() -> int:
     failures: list[str] = []
     for fn in OFFLINE["cases"]:
+        if failures and os.environ.get("ARIADNE_STOP_AT_FIRST_FAILURE"):
+            break  # a mutation run only asks whether the suite goes red
         name = fn.__name__.replace("_", " ")
         try:
             fn()

@@ -14,6 +14,7 @@ reported as *not caught* rather than as a pass.
 from __future__ import annotations
 
 import importlib.util
+import os
 import io
 import json
 import re
@@ -23,6 +24,9 @@ from contextlib import redirect_stdout
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+# Every suite run below only has to go red or stay green, so it may stop at its
+# first failure. The verdict is the same; a caught break just costs less.
+os.environ["ARIADNE_STOP_AT_FIRST_FAILURE"] = "1"
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts"))
 

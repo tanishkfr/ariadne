@@ -29,6 +29,7 @@ harness that leaves a mutated engine behind will quietly corrupt every later run
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import sys
@@ -36,6 +37,9 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+# Every suite run below only has to go red or stay green, so it may stop at its
+# first failure. The verdict is the same; a caught break just costs less.
+os.environ["ARIADNE_STOP_AT_FIRST_FAILURE"] = "1"
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from harness import mutation_ledger  # noqa: E402

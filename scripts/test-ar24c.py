@@ -9,6 +9,7 @@ catch.
 
 from __future__ import annotations
 
+import os
 import contextlib
 import hashlib
 import importlib.util
@@ -818,6 +819,8 @@ def main() -> int:
     failures: list[str] = []
     total = 0
     for fn in CASES:
+        if failures and os.environ.get("ARIADNE_STOP_AT_FIRST_FAILURE"):
+            break  # a mutation run only asks whether the suite goes red
         name = fn.__name__.replace("_", " ")
         if filters and not any(item in name for item in filters):
             continue

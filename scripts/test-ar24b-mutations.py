@@ -10,10 +10,14 @@ AR-24A harness's, reused deliberately: one mutation protocol, not two.
 from __future__ import annotations
 
 import importlib.util
+import os
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+# Every suite run below only has to go red or stay green, so it may stop at its
+# first failure. The verdict is the same; a caught break just costs less.
+os.environ["ARIADNE_STOP_AT_FIRST_FAILURE"] = "1"
 sys.path.insert(0, str(ROOT / "scripts"))
 
 _spec = importlib.util.spec_from_file_location("ar24a_mutations", ROOT / "scripts" / "test-ar24a-mutations.py")

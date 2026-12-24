@@ -29,6 +29,7 @@ on purpose. They are tests, not claims about the real vertical slice.
 
 from __future__ import annotations
 
+import os
 import contextlib
 import json
 import shutil
@@ -2304,6 +2305,8 @@ def run() -> int:
     global CAPTURE
     failures: list[str] = []
     for fn in OFFLINE["cases"]:
+        if failures and os.environ.get("ARIADNE_STOP_AT_FIRST_FAILURE"):
+            break  # a mutation run only asks whether the suite goes red
         name = fn.__name__.replace("_", " ")
         try:
             fn()
