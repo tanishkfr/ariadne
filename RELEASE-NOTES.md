@@ -6,6 +6,10 @@ small task to an ACCEPTED Proof Pass receipt, and accepts the documented
 commands from the installed launcher. It adds no dependency and no new workflow
 surface.
 
+**Already on 2.4.0?** Install the 2.4.1 wheel with `pip`, then run
+`python -m ariadne update`. `python -m ariadne install` only repairs the version
+you already have. Existing projects open and resume unchanged.
+
 ## What was broken and is fixed
 
 - **Installed runtime carried policies at the wrong path.** The 2.4.0 runtime
