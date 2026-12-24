@@ -35,6 +35,7 @@ import importlib.util
 import json
 import re
 import shutil
+import sys
 import tempfile
 import threading
 import time
@@ -1109,8 +1110,11 @@ class LocalServer:
             raise CaptureFailed(f"CAPTURE_FAILED: the surface to render does not exist: {self.directory}")
         handler = Path(tempfile.gettempdir()) / f"ariadne-serve-{self.port}.py"
         handler.write_text(SERVER_SOURCE, encoding="utf-8")
+        # The interpreter itself, not "python" from PATH: a virtualenv launcher starts a second
+        # process, and shutdown() would return while that one still held the served folder.
+        interpreter = getattr(sys, "_base_executable", "") or sys.executable
         argv = safety.safe_launch_command(
-            ["python", str(handler), str(self.directory), str(self.port)], working_root=self.directory,
+            [interpreter, str(handler), str(self.directory), str(self.port)], working_root=self.directory,
         )
         self._process = subprocess.Popen(
             argv, cwd=str(self.directory), stdout=subprocess.DEVNULL,
