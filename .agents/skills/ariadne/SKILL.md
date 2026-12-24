@@ -46,11 +46,11 @@ conversation history.
 ### Install the runtime
 
 The skills.sh package installs these instructions, not the Python engine. The
-engine requires Python 3.10 or newer and the official v2.4.0 wheel:
+engine requires Python 3.10 or newer and the official v2.4.1 wheel:
 
 ```bash
 python -m pip show ariadne
-python -m pip install --user "https://github.com/tanishkfr/ariadne/releases/download/v2.4.0/ariadne-2.4.0-py3-none-any.whl"
+python -m pip install --user "https://github.com/tanishkfr/ariadne/releases/download/v2.4.1/ariadne-2.4.1-py3-none-any.whl"
 python -m ariadne install
 python -m ariadne doctor
 ```

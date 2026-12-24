@@ -6,8 +6,8 @@ invents authority while doing it.
 > These commands run through the active runtime controller. The launcher
 > forwards commands it does not own to that controller, so
 > `python -m ariadne migrate ...` and `python -m ariadne verify ...` work from an
-> installed release; from a runtime root you can also use
-> `python scripts/ariadne.py migrate ...`. Normal `$ariadne` use can run the same
+> installed release. From a runtime root the same controller is
+> `scripts/ariadne.py`; normal `$ariadne` use can run the same
 > dry-run before writing anything.
 
 - **v1 project documents stay where they are.** `PROJECT.md`, `DESIGN.md`,
@@ -25,7 +25,7 @@ invents authority while doing it.
 ## Before you migrate
 
 ```bash
-python scripts/ariadne.py migrate --dry-run --project /path/to/project
+python -m ariadne migrate --dry-run --project /path/to/project
 ```
 
 The dry run prints, without writing anything:
@@ -45,7 +45,7 @@ until you resolve it. Nothing is written in that case.
 ## Apply
 
 ```bash
-python scripts/ariadne.py migrate --apply --project /path/to/project
+python -m ariadne migrate --apply --project /path/to/project
 ```
 
 What apply does, in order:
@@ -73,7 +73,7 @@ old gate it still needs to be re-granted by a human.
 ## Rollback
 
 ```bash
-python scripts/ariadne.py migrate --rollback --project /path/to/project
+python -m ariadne migrate --rollback --project /path/to/project
 ```
 
 Rollback restores the preserved pre-migration bytes while that is honest:
@@ -118,7 +118,7 @@ exists, and the release gate fails if a default moves.
 ## If something goes wrong
 
 ```bash
-python scripts/ariadne.py migrate --dry-run --project /path/to/project
+python -m ariadne migrate --dry-run --project /path/to/project
 ```
 
 The dry run is safe to repeat; it reports the current classification without

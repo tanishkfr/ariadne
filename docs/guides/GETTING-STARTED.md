@@ -36,7 +36,7 @@ python --version
 Install the current public version directly from GitHub:
 
 ```bash
-python -m pip install --user "https://github.com/tanishkfr/ariadne/releases/download/v2.4.0/ariadne-2.4.0-py3-none-any.whl"
+python -m pip install --user "https://github.com/tanishkfr/ariadne/releases/download/v2.4.1/ariadne-2.4.1-py3-none-any.whl"
 python -m ariadne install
 python -m ariadne doctor
 ```
@@ -155,9 +155,9 @@ before the isolated independent review. Neither review approves G3 for you.
 Normal `$ariadne` progression runs the planning and evidence checks
 automatically. If an installed run is interrupted, invoke `$ariadne` again in
 the project and ask it to resume or recover; the managed skill locates the
-active runtime and its low-level controller. Checkout-relative
-`python scripts/ariadne.py ...` commands are maintainer diagnostics, not public
-commands an installed user is expected to reconstruct.
+active runtime and its low-level controller. Checkout-relative calls through
+`scripts/ariadne.py` are maintainer diagnostics, not public commands an
+installed user is expected to reconstruct.
 
 If you explicitly ask for a social strategy, Ariadne may add the conditional
 `SOCIAL-STRATEGY.md`. It reads the current project and real assets first, then
@@ -175,7 +175,7 @@ rewrite implementation, delete files, or reset current behaviour. The runtime's
 explicit recovery command is:
 
 ```bash
-python scripts/ariadne.py start --project <project> --adopt-existing --request "<outcome>"
+python -m ariadne start --project <project> --adopt-existing --request "<outcome>"
 ```
 
 This is intentionally opt-in. Ordinary `start` still refuses a non-empty

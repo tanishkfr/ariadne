@@ -9,6 +9,33 @@ How this system has changed, and why.
 Write the lesson, not the client ([PRIVACY-POLICY.md](docs/policies/PRIVACY-POLICY.md)).
 
 ---
+## 2.4.1 - 2026-12-24 - UNPUBLISHED CANDIDATE
+
+Fixes the installed 2.4.0 product without adding a dependency or changing the
+workflow surface.
+
+- **The installed runtime now carries canonical policies where the runtime
+  reads them.** 2.4.0 packed policies at the bundle root while stage transport
+  read `docs/policies/...`, leaving S2, S3, S4B and T1 commands without their
+  required policy files. Every canonical policy now ships under
+  `docs/policies/`; root `ROUTER.md` and `WORKFLOW.md` stay as compatibility
+  copies for the shipped 2.4.0 launcher.
+- **The installed launcher now forwards runtime commands it does not own.**
+  `python -m ariadne migrate`, `verify` and other controller commands now reach
+  the active runtime controller instead of failing at the launcher.
+- **`restart-direction` now preserves motion and asset policies.** It compared
+  bare file names with repo-relative manifest paths, so the linked S3 retry
+  silently omitted `DESIGN-MOTION.md` and `DESIGN-ASSETS.md`.
+- **The Claude reasoner skill names the real policy paths.** Its Locate and
+  verify step now checks `docs/policies/ROUTER.md` and
+  `docs/policies/WORKFLOW.md`.
+- **Documentation and tests.** Migration commands in the guide now use
+  `python -m ariadne migrate`; a new installed-product test proves a bounded
+  task reaches an ACCEPTED proof receipt, a lying return is refused, every
+  creative stage S1-S5 prepares, restart-direction keeps motion and assets, and
+  documented commands and flags exist in the installed product.
+
+---
 ## 2.4.0 - 2026-11-12 - PUBLIC RELEASE
 
 Ariadne 2.4.0 promotes the fully verified 2.4.0 candidate to the stable release.

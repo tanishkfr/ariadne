@@ -6,7 +6,7 @@
 
 Ariadne coordinates execution, independent checks, recovery, and human approvals. It does not treat a worker's claim of completion as proof: each important action is bound to a revision, an identity, and the evidence that actually supports it.
 
-[Install](#install) · [skills.sh](https://skills.sh/tanishkfr/ariadne) · [Documentation](#documentation) · [Release v2.4.0](https://github.com/tanishkfr/ariadne/releases/tag/v2.4.0) · [Trust boundaries](docs/guides/TRUST.md)
+[Install](#install) · [skills.sh](https://skills.sh/tanishkfr/ariadne) · [Documentation](#documentation) · [Release v2.4.1](https://github.com/tanishkfr/ariadne/releases/tag/v2.4.1) · [Trust boundaries](docs/guides/TRUST.md)
 
 ## What Ariadne does
 
@@ -68,7 +68,7 @@ Ariadne needs Python 3.10 or newer. For the `$ariadne` workflow it also uses Cod
 
 ```bash
 python -m pip show ariadne
-python -m pip install --user "https://github.com/tanishkfr/ariadne/releases/download/v2.4.0/ariadne-2.4.0-py3-none-any.whl"
+python -m pip install --user "https://github.com/tanishkfr/ariadne/releases/download/v2.4.1/ariadne-2.4.1-py3-none-any.whl"
 python -m ariadne install
 python -m ariadne doctor
 ```
@@ -302,7 +302,7 @@ These are stated precisely in [TRUST.md](docs/guides/TRUST.md). Platform and hos
 - [Design Intelligence](docs/v2/AR-202D/02-REFERENCE-INTELLIGENCE.md) · [Design direction](docs/v2/AR-202D/04-DESIGN-DIRECTION.md) · [Design taste](docs/policies/DESIGN-TASTE.md)
 - [Trust boundaries](docs/guides/TRUST.md) · [External skill trust](docs/SKILL-TRUST.md) · [Privacy](docs/policies/PRIVACY-POLICY.md) · [Model routing](docs/policies/MODEL-ROUTING.md)
 - [Migration guide](docs/guides/MIGRATING-v1-to-v2.md) · [Examples](examples/README.md) · [Benchmarks](benchmarks/README.md)
-- [skills.sh listing](https://skills.sh/tanishkfr/ariadne) · [Latest release](https://github.com/tanishkfr/ariadne/releases/tag/v2.4.0)
+- [skills.sh listing](https://skills.sh/tanishkfr/ariadne) · [Latest release](https://github.com/tanishkfr/ariadne/releases/tag/v2.4.1)
 - [Release notes](RELEASE-NOTES.md) · [Changelog](CHANGELOG.md)
 
 ## Licence

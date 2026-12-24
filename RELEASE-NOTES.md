@@ -1,3 +1,42 @@
+# Ariadne 2.4.1
+
+Unpublished candidate. Ariadne 2.4.1 fixes the installed product so a fresh
+wheel carries every canonical policy, prepares all creative stages, completes a
+small task to an ACCEPTED Proof Pass receipt, and accepts the documented
+commands from the installed launcher. It adds no dependency and no new workflow
+surface.
+
+## What was broken and is fixed
+
+- **Installed runtime carried policies at the wrong path.** The 2.4.0 runtime
+  packed policy files at the bundle root while the runtime read
+  `docs/policies/...`, so S2, S3, S4B and T1 tasks stopped with a missing
+  canonical input. Every canonical policy (including TASK-ROUTING.md) now ships
+  under `docs/policies/`; root `ROUTER.md` and `WORKFLOW.md` remain only as
+  compatibility copies for the shipped 2.4.0 launcher.
+- **Installed launcher did not forward runtime commands.** Commands such as
+  `python -m ariadne migrate` failed on the installed release instead of
+  reaching the active runtime controller. The launcher now forwards every
+  command it does not own to the installed controller.
+- **Rejected design-direction restarts silently disabled motion and assets.**
+  `restart-direction` compared bare policy file names with repo-relative
+  manifest paths, so the linked S3 retry omitted `DESIGN-MOTION.md` and
+  `DESIGN-ASSETS.md` even when the original S3 packet carried them.
+- **Claude reasoner skill checked wrong policy paths.** The adapter's Locate
+  and verify step now names `docs/policies/ROUTER.md` and
+  `docs/policies/WORKFLOW.md`, matching the managed skill.
+- **Documentation commands.** Migration commands now use
+  `python -m ariadne migrate`, and a test checks that every documented
+  Ariadne command and flag exists in the installed product.
+
+Tests: the installed-product test now runs a bounded task to an ACCEPTED proof
+receipt, returns a lying result that validation refuses, prepares every
+creative stage S1 to S5 from the installed wheel, and checks documented
+commands and flags. Evidence scope remains Windows; macOS and Linux were not
+executed here. The deterministic core stays offline, Codex remains the default
+reasoner, and human gates remain explicit.
+
+---
 # Ariadne 2.4.0
 
 Ariadne 2.4.0 is the stable release of Ariadne 2.4 — execution reliability,
