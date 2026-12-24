@@ -1788,6 +1788,11 @@ def self_test_distribution_contract():
     ).replace(
         f'"version": "{release_version}"', '"version": "9.8.7"', 1
     )
+    future[".agents/skills/ariadne/SKILL.md"] = future[".agents/skills/ariadne/SKILL.md"].replace(
+        f"/v{release_version}/ariadne-{release_version}-py3-none-any.whl",
+        "/v9.8.7/ariadne-9.8.7-py3-none-any.whl",
+        1,
+    )
     cases = [
         ("repository distribution contract passes (positive control)",
          not check_distribution_texts(actual)),

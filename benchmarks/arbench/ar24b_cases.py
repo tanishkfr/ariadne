@@ -12,6 +12,7 @@ import hashlib
 import json
 import os
 import time
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from .cases import Ctx, Outcome, case
@@ -19,6 +20,13 @@ from .cases import Ctx, Outcome, case
 
 def runtime(ctx: Ctx):
     return ctx.repo.module("ariadne.py")
+
+
+def recent_timestamp(*, minutes: int = 5) -> str:
+    """A fixture timestamp relative to the current clock, never a wall-clock bomb."""
+    return (
+        datetime.now(timezone.utc) - timedelta(minutes=minutes)
+    ).isoformat(timespec="seconds")
 
 
 def synthetic_task(box, *, accepted: bool = False, failed_review: bool = True) -> tuple[dict, dict]:
@@ -61,7 +69,7 @@ def synthetic_task(box, *, accepted: bool = False, failed_review: bool = True) -
             "state": "validated",
             "outcome": "validated",
             "adapter": "fixture",
-            "started_at": "2026-11-01T10:00:00+00:00",
+            "started_at": recent_timestamp(minutes=10),
             "validation": {
                 "status": "passed", "path": str(validation_path), "validation_sha256": digest,
                 "validated_revision": validation["validated_revision"],
@@ -107,7 +115,8 @@ def synthetic_task(box, *, accepted: bool = False, failed_review: bool = True) -
 
 
 def observe_many(module, state, *, adapter: str, count: int, validated: int, failed: int = 0,
-                 observed_at: str = "2026-11-01T00:00:00+00:00") -> None:
+                 observed_at: str = "") -> None:
+    observed_at = observed_at or recent_timestamp(minutes=5)
     for index in range(count):
         module.MODEL_EVIDENCE.observe(
             state, provider=f"p-{adapter}", model=f"m-{adapter}", adapter=adapter,

@@ -19,6 +19,7 @@ import os
 import sys
 import tempfile
 import time
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -56,6 +57,13 @@ def workspace():
     return BASE.workspace()
 
 
+def recent_timestamp(*, minutes: int = 5) -> str:
+    """A fixture timestamp relative to the current clock, never a wall-clock bomb."""
+    return (
+        datetime.now(timezone.utc) - timedelta(minutes=minutes)
+    ).isoformat(timespec="seconds")
+
+
 def raises_contract(fn) -> bool:
     try:
         fn()
@@ -87,7 +95,7 @@ def synthetic_task(base: Path, *, accepted: bool = False, failed_review: bool = 
         "outcome": "validated",
         "adapter": "command-code",
         "execution_id": "exec-1",
-        "started_at": "2026-11-01T10:00:00+00:00",
+        "started_at": recent_timestamp(minutes=10),
         "validation": {
             "status": "passed",
             "path": str(path),
@@ -164,8 +172,8 @@ def synthetic_state(base: Path, *, accepted: bool = False, failed_review: bool =
                 "input_tokens": 1200, "output_tokens": 340, "cached_input_tokens": 800,
                 "tool_calls": 9, "wall_clock_seconds": 42.5,
             }},
-            "started_at": "2026-11-01T10:00:00+00:00",
-            "completed_at": "2026-11-01T10:00:42+00:00",
+            "started_at": recent_timestamp(minutes=10),
+            "completed_at": recent_timestamp(minutes=9),
         }],
         "failures": [],
         "proof_receipts": [{
@@ -196,10 +204,11 @@ def observe_many(
     failed: int = 0,
     tier: str = "",
     role: str = "bulk-implementation",
-    observed_at: str = "2026-11-01T00:00:00+00:00",
+    observed_at: str = "",
     source_kind: str = "BENCHMARK",
     identity_known: bool = True,
 ) -> None:
+    observed_at = observed_at or recent_timestamp(minutes=5)
     for index in range(count):
         model_module.observe(
             state,

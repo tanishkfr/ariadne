@@ -267,7 +267,8 @@ def validate_assessment(assessment: dict) -> dict:
     return normalised
 
 
-def load_capability_registry(path: Path = CAPABILITY_REGISTRY) -> dict:
+def load_capability_registry(path: Path | None = None) -> dict:
+    path = CAPABILITY_REGISTRY if path is None else Path(path)
     try:
         value = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
@@ -1299,10 +1300,22 @@ def self_test() -> int:
             and _skill_by_name(minimal, "visual-qa")["state"] == "skipped"
             and _skill_by_name(minimal, "social-strategy")["state"] == "skipped",
         )
-        registry = load_capability_registry()
+        canonical_registry_path = globals()["CAPABILITY_REGISTRY"]
+        raw_registry = json.loads(canonical_registry_path.read_text(encoding="utf-8"))
+        fresh_registry = dict(raw_registry)
+        # The canonical checked_on date is a real fact and ages past the
+        # reverify window; the self-test validates the same entries with the
+        # date relative to the current clock, as every fixture should.
+        fresh_registry["checked_on"] = datetime.now().astimezone().date().isoformat()
+        fresh_registry_path = workspace / "capability-registry-fresh.json"
+        fresh_registry_path.write_text(
+            json.dumps(fresh_registry, indent=2) + "\n", encoding="utf-8"
+        )
+        registry = load_capability_registry(fresh_registry_path)
         case(
             "canonical capability registry validates (positive control)",
-            not registry["stale"] and len(registry["entries"]) >= 5,
+            not registry["stale"] and len(registry["entries"]) >= 5
+            and raw_registry.get("schema_version") == 1,
         )
 
         def planned_action(**need_overrides):
@@ -1394,7 +1407,12 @@ def self_test() -> int:
             "reason": "The project requires a source-owned component comparison.",
             "necessary": True,
         }]
-        integrated = create_ledger(project, integrated_assessment)
+        original_registry_path = globals()["CAPABILITY_REGISTRY"]
+        try:
+            globals()["CAPABILITY_REGISTRY"] = fresh_registry_path
+            integrated = create_ledger(project, integrated_assessment)
+        finally:
+            globals()["CAPABILITY_REGISTRY"] = original_registry_path
         case(
             "declared unresolved capability activates component research",
             _skill_by_name(integrated, "component-research")["selected"]
