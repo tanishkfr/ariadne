@@ -171,3 +171,23 @@ Allowed categories are `library`, `framework`, `browser-api`, `font`,
 resource comparison needs at least one inspected source and one named
 alternative. This record proposes or rejects a resource; it never installs one
 or grants G2.
+
+## Recording a changed document
+
+When a recorded output, reference, resource, or decision artifact changed and
+the change is intended, re-record it without replacing the ledger:
+
+```text
+python <ariadne>/scripts/ariadne.py record-revision --project <project> --file <document> --reason "<why>"
+```
+
+`record-revision` refreshes the recorded digest for that document in skill
+history (same state, with `revision: true` and the reason) and updates matching
+reference, resource, and decision artifact records while keeping the previous
+record in history. It refuses an empty reason, refuses when nothing recorded for
+that file has changed, and never grants a gate or touches an approval. A
+decision whose anchor disappeared needs a new record, not a revision.
+
+Ariadne seals every ledger it saves with a canonical digest and a byte copy in
+the run folder. The seal catches a hand edit to the record file, but it is not
+tamper-proof against someone who edits the run folder too.

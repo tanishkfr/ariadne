@@ -930,21 +930,26 @@ def prepare_next(args: argparse.Namespace) -> int:
                 if g1_record else "G1 approval recorded."
             ),
         )
-    if stage == "S4B" and OPERATIONS.load_ledger(Path(state["project"])) is None:
-        try:
-            operations_ledger = OPERATIONS.create_ledger(Path(state["project"]))
-            operations_destination = OPERATIONS.save_ledger(Path(state["project"]), operations_ledger)
-        except OPERATIONS.OperationsError as exc:
-            raise RuntimeError_(str(exc)) from exc
-        append_log(
-            run_root,
-            "Design-to-implementation trace generated",
-            "The approved direction needs project-specific implementation and visual-QA targets before the build starts.",
-            f"Verified: {len(operations_ledger['requirements'])} approved requirement(s) and a prioritised visual-QA plan generated.",
-            [str(operations_destination)],
-            "Derived from locked DESIGN.md, HANDOFF.md, PROJECT.md, and AGENTS.md; no gate was granted.",
-            "Prepare the verified implementation packet.",
-        )
+    if stage == "S4B":
+        seal_problems = POLICY.record_seal_problems(state, Path(state["project"]))
+        if seal_problems:
+            raise RuntimeError_("; ".join(seal_problems))
+        if OPERATIONS.load_ledger(Path(state["project"])) is None:
+            try:
+                operations_ledger = OPERATIONS.create_ledger(Path(state["project"]))
+                operations_destination = OPERATIONS.save_ledger(Path(state["project"]), operations_ledger)
+            except OPERATIONS.OperationsError as exc:
+                raise RuntimeError_(str(exc)) from exc
+            seal_ledger(run_root, state, OPERATIONS.LEDGER_RELATIVE.as_posix(), operations_destination)
+            append_log(
+                run_root,
+                "Design-to-implementation trace generated",
+                "The approved direction needs project-specific implementation and visual-QA targets before the build starts.",
+                f"Verified: {len(operations_ledger['requirements'])} approved requirement(s) and a prioritised visual-QA plan generated.",
+                [str(operations_destination)],
+                "Derived from locked DESIGN.md, HANDOFF.md, PROJECT.md, and AGENTS.md; no gate was granted.",
+                "Prepare the verified implementation packet.",
+            )
     kwargs = dict(
         stage=stage,
         project=state["project"],

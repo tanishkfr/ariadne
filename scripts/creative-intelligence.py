@@ -893,7 +893,10 @@ def _artifact_problems(record: dict, label: str) -> list[str]:
     if not path.is_file():
         return [f"{label} artifact is missing: {path}"]
     if digest(path) != record.get("sha256"):
-        return [f"{label} artifact changed after evidence was recorded: {path}"]
+        return [
+            f"{label} artifact changed after evidence was recorded: {path}; "
+            f"if the change is intended, run record-revision --file {path.name}"
+        ]
     return []
 
 
@@ -1050,6 +1053,119 @@ def ledger_problems(project: Path, ledger: dict) -> list[str]:
             if decision_id not in decision_ids:
                 problems.append(f"reference points to missing decision: {reference.get('id')} -> {decision_id}")
     return problems
+
+
+def revise_artifact(project: Path, ledger: dict, file_path: Path, reason: str) -> int:
+    """Re-record this ledger's stale records that point at one changed document.
+
+    Previous records stay in history; only records that name this exact file are
+    refreshed, and other stale files are left for their own revision.
+    """
+    project = project.resolve()
+    target = Path(file_path).resolve()
+    reason = str(reason or "").strip()
+    if not reason:
+        raise CreativeError("record-revision needs a reason: why the document changed")
+    if not target.is_file() or target.stat().st_size == 0:
+        raise CreativeError(f"evidence artifact is missing or empty: {target}")
+    current_digest = digest(target)
+    current_text = target.read_text(encoding="utf-8")
+
+    def points_at_target(record: object) -> bool:
+        if not isinstance(record, dict) or not str(record.get("path", "")).strip():
+            return False
+        try:
+            return Path(str(record["path"])).resolve() == target
+        except OSError:
+            return False
+
+    def stale(record: object) -> bool:
+        return points_at_target(record) and record.get("sha256") != current_digest
+
+    updates = 0
+    for skill in ledger.get("skills", []):
+        if not isinstance(skill, dict) or skill.get("state") not in ("completed", "used"):
+            continue
+        history = skill.get("history") or []
+        latest: dict[str, tuple[int, dict]] = {}
+        for index in range(len(history) - 1, -1, -1):
+            row = history[index]
+            if not isinstance(row, dict):
+                continue
+            for key in ("output", "downstream", "evidence"):
+                record = row.get(key)
+                if isinstance(record, dict) and key not in latest:
+                    latest[key] = (index, record)
+        stale_keys = [
+            (key, index) for key, (index, record) in latest.items() if stale(record)
+        ]
+        if not stale_keys:
+            continue
+        primary_index = max(index for _key, index in stale_keys)
+        primary = history[primary_index]
+        revision = {
+            "state": skill["state"],
+            "recorded_at": now(),
+            "reason": reason,
+            "revision": True,
+        }
+        for field in ("packet_id", "usefulness"):
+            if field in primary:
+                revision[field] = primary[field]
+            else:
+                for row in reversed(history):
+                    if isinstance(row, dict) and field in row:
+                        revision[field] = row[field]
+                        break
+        for key, _index in stale_keys:
+            revision[key] = evidence_record(target, project)
+        history.append(revision)
+        skill["history"] = history
+        updates += len(stale_keys)
+
+    for reference in ledger.get("references", []):
+        if not isinstance(reference, dict):
+            continue
+        for key, history_key in (
+            ("evidence", "evidence_history"),
+            ("attempt_evidence", "attempt_evidence_history"),
+        ):
+            record = reference.get(key)
+            if stale(record):
+                reference.setdefault(history_key, []).append(dict(record))
+                reference[key] = evidence_record(target, project)
+                updates += 1
+
+    for resource in ledger.get("resources", []):
+        if not isinstance(resource, dict):
+            continue
+        record = resource.get("artifact")
+        if stale(record):
+            anchor = resource.get("artifact_anchor")
+            if anchor and anchor not in current_text:
+                raise CreativeError(
+                    f"resource {resource.get('id')} anchor is no longer present; "
+                    "a changed decision needs a new record"
+                )
+            resource.setdefault("artifact_history", []).append(dict(record))
+            resource["artifact"] = evidence_record(target, project)
+            updates += 1
+
+    for decision in ledger.get("decisions", []):
+        if not isinstance(decision, dict):
+            continue
+        record = decision.get("artifact")
+        if stale(record):
+            anchor = decision.get("artifact_anchor")
+            if anchor and anchor not in current_text:
+                raise CreativeError(
+                    f"decision {decision.get('id')} anchor is no longer present; "
+                    "a changed decision needs a new direction approval"
+                )
+            decision.setdefault("artifact_history", []).append(dict(record))
+            decision["artifact"] = evidence_record(target, project)
+            updates += 1
+    return updates
 
 
 def stage_problems(ledger: dict, stage: str) -> list[str]:

@@ -507,6 +507,16 @@ def parser() -> argparse.ArgumentParser:
     )
     operations_check_p.add_argument("--json", action="store_true")
 
+    record_revision_p = sub.add_parser(
+        "record-revision",
+        help="re-record stale evidence for one changed document without granting a gate",
+    )
+    run_selector(record_revision_p)
+    record_revision_p.add_argument(
+        "--file", required=True, help="the changed document, relative to the project or absolute"
+    )
+    record_revision_p.add_argument("--reason", required=True, help="why the document changed")
+
     intervention_p = sub.add_parser(
         "record-intervention", help="classify a human interruption in the run operations record"
     )
@@ -1231,6 +1241,7 @@ def main() -> int:
             "operations-plan": operations_plan,
             "record-operations": record_operations,
             "operations-check": operations_check,
+            "record-revision": record_revision,
             "record-intervention": record_intervention,
             "record-note": record_note,
             "restart-direction": restart_direction,

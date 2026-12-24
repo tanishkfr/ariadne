@@ -1120,7 +1120,8 @@ def rederive_requirements(project: Path, ledger: dict, event: dict) -> None:
     ]:
         raise OperationsError(
             "the current documents derive a different requirement set or decision; that is a new "
-            "trace, not a re-anchoring, and this ledger's evidence cannot be replaced"
+            "trace, not a re-anchoring, and this ledger's evidence cannot be replaced; a changed "
+            "decision needs a new direction approval"
         )
     revisions = []
     for row, current in zip(existing, fresh):
@@ -1135,6 +1136,102 @@ def rederive_requirements(project: Path, ledger: dict, event: dict) -> None:
         })
         row["design_source"] = current["design_source"]
     ledger.setdefault("requirement_revisions", []).extend(revisions)
+
+
+def revise_artifact(project: Path, ledger: dict, file_path: Path, reason: str) -> int:
+    """Re-record design and implementation records that point at one changed document.
+
+    Requirement decisions keep their identity through ``rederive_requirements`` and
+    implementation anchors must still exist. Visual evidence and social records are
+    observations of a specific artifact and are never re-recorded for a new one.
+    """
+    project = project.resolve()
+    target = Path(file_path).resolve()
+    reason = str(reason or "").strip()
+    if not reason:
+        raise OperationsError("record-revision needs a reason: why the document changed")
+    if not target.is_file() or target.stat().st_size == 0:
+        raise OperationsError(f"evidence artifact is missing or empty: {target}")
+    current_digest = digest(target)
+
+    def points_at_target(record: object) -> bool:
+        if not isinstance(record, dict) or not str(record.get("path", "")).strip():
+            return False
+        try:
+            return Path(str(record["path"])).resolve() == target
+        except OSError:
+            return False
+
+    def stale_problems(record: object, label: str) -> list[str]:
+        if not points_at_target(record):
+            return []
+        return artifact_problems(record, label)
+
+    updates = 0
+    design_stale = [
+        row for row in ledger.get("requirements", [])
+        if isinstance(row, dict)
+        and points_at_target(row.get("design_source"))
+        and artifact_problems(row.get("design_source", {}), "requirement")
+    ]
+    if design_stale:
+        before = len(ledger.get("requirement_revisions", []))
+        rederive_requirements(project, ledger, {"reason": reason})
+        updates += sum(
+            1 for revision in ledger.get("requirement_revisions", [])[before:]
+            if points_at_target(revision.get("current"))
+        )
+
+    for row in ledger.get("implementations", []):
+        if not isinstance(row, dict):
+            continue
+        source = row.get("source")
+        if points_at_target(source) and source.get("sha256") != current_digest:
+            record_implementation_revision(ledger, {
+                "requirement_id": row.get("requirement_id"),
+                "reason": reason,
+            })
+            updates += 1
+
+    unrevisable = []
+    for item in ledger.get("visual_evidence", []):
+        if isinstance(item, dict) and stale_problems(
+            item.get("evidence"), f"visual evidence {item.get('id')}"
+        ):
+            unrevisable.append(f"visual evidence {item.get('id')}")
+    for item in ledger.get("social_strategies", []):
+        if not isinstance(item, dict):
+            continue
+        records: list[tuple[str, object]] = [("strategy", item.get("artifact"))]
+        for index, record in enumerate(item.get("project_evidence") or [], start=1):
+            records.append((f"project evidence {index}", record))
+        for visual in item.get("visual_assets") or []:
+            if isinstance(visual, dict):
+                records.append((f"visual {visual.get('id')}", visual.get("evidence")))
+        for index, record in enumerate(item.get("voice_evidence") or [], start=1):
+            records.append((f"voice evidence {index}", record))
+        for source in item.get("source_evidence") or []:
+            if isinstance(source, dict):
+                records.append((f"source {source.get('id')}", source.get("evidence")))
+        for label, record in records:
+            if stale_problems(record, f"social strategy {item.get('id')} {label}"):
+                unrevisable.append(f"social strategy {item.get('id')} {label}")
+    for item in ledger.get("social_results", []):
+        if isinstance(item, dict) and stale_problems(
+            item.get("evidence"), f"social result {item.get('id')}"
+        ):
+            unrevisable.append(f"social result {item.get('id')}")
+    for item in ledger.get("social_learnings", []):
+        if isinstance(item, dict) and stale_problems(
+            item.get("artifact"), f"social learning {item.get('id')}"
+        ):
+            unrevisable.append(f"social learning {item.get('id')}")
+    if unrevisable:
+        raise OperationsError(
+            "cannot re-record " + ", ".join(unrevisable)
+            + ": an observation of a picture or a social result is not valid for a different file"
+        )
+    return updates
 
 
 def apply_event(project: Path, ledger: dict, event: dict) -> None:
@@ -1178,7 +1275,10 @@ def artifact_problems(record: dict, label: str) -> list[str]:
     if not path.is_file():
         return [f"{label} artifact is missing: {path}"]
     if digest(path) != record.get("sha256"):
-        return [f"{label} artifact changed after evidence was recorded: {path}"]
+        return [
+            f"{label} artifact changed after evidence was recorded: {path}; "
+            f"if the change is intended, run record-revision --file {path.name}"
+        ]
     anchor = record.get("anchor")
     if anchor and not anchor_present(
         path, path.read_text(encoding="utf-8", errors="ignore"), anchor

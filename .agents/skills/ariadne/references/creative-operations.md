@@ -48,3 +48,23 @@ for human creative judgement.
 An `unverified` observation is valid when it names the environmental blocker.
 No event grants G1-G5, changes approved design, or proves external provider
 behaviour by itself.
+
+## Recording a changed document
+
+When an implementation source or design document changed and the change is
+intended, re-record it without replacing the ledger:
+
+```text
+python <ariadne>/scripts/ariadne.py record-revision --project <project> --file <document> --reason "<why>"
+```
+
+`record-revision` re-derives requirement design sources and re-anchors
+implementation sources for that document, keeping the previous record in
+history. A changed requirement decision is refused: it needs a new direction
+approval. Visual evidence and social results are never re-recorded, because an
+observation of a picture is not valid for a different picture. It refuses an
+empty reason and refuses when nothing recorded for that file has changed; it
+grants no gate and touches no approval.
+
+Sealing catches a hand edit to the ledger file; it cannot stop someone who also
+rewrites the run folder that holds the copy and seal.

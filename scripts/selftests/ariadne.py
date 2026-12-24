@@ -773,7 +773,12 @@ def self_test() -> int:
             "iteration": "yes", "do_not_change": "The approved signature mechanism.",
             "dimensions": status_dimensions,
         })
-        OPERATIONS.save_ledger(project, operations_ledger)
+        saved_operations = OPERATIONS.save_ledger(project, operations_ledger)
+        sealed_state = load_state(run_root)
+        seal_ledger(
+            run_root, sealed_state, OPERATIONS.LEDGER_RELATIVE.as_posix(), saved_operations,
+        )
+        write_state(run_root, sealed_state)
         status_intelligence = project_intelligence(
             run_root, load_state(run_root), s4b_entry, s4b_packet, s4b_manifest
         )

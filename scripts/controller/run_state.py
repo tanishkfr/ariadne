@@ -172,6 +172,27 @@ def write_state(run_root: Path, state: dict) -> None:
     PERSISTENCE.write_state(Path(run_root), state)
 
 
+def seal_ledger(run_root: Path, state: dict, relative: str, path: Path) -> None:
+    """Seal a ledger Ariadne just saved: canonical digest in state, byte copy in the run folder."""
+    copy = Path(run_root) / "record-seals" / Path(relative).name
+    copy.parent.mkdir(parents=True, exist_ok=True)
+    data = Path(path).read_bytes()
+    temporary = copy.with_name(f".{copy.name}.{uuid.uuid4().hex}.tmp")
+    try:
+        temporary.write_bytes(data)
+        replace_with_retry(temporary, copy)
+    finally:
+        temporary.unlink(missing_ok=True)
+    seals = state.get("record_seals")
+    if not isinstance(seals, dict):
+        seals = {}
+        state["record_seals"] = seals
+    seals[str(relative)] = {
+        "digest": POLICY.record_digest(json.loads(data.decode("utf-8"))),
+        "copy": str(copy.resolve()),
+    }
+
+
 TASK_LOCK_NAME = ".ariadne-run.lock"
 TASK_LOCK_WAIT = 15.0
 TASK_LOCK_STALE_AFTER = 300.0

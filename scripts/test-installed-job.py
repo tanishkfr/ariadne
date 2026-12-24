@@ -1196,6 +1196,10 @@ def run_creative_job(inst: Installed, workspace: Path) -> dict:
     problems.extend(s3_after_restart_problems)
     if problems:
         raise JobError("creative packet problems: " + "; ".join(problems))
+    sizes = {
+        stage: (stages[stage][-1] / "packet.txt").stat().st_size
+        for stage in expected_stages
+    }
 
     # Compact worker sheets: only the privacy rules section, and a compact text
     # view of each ledger with no bookkeeping, paths, timestamps or history.
@@ -1212,37 +1216,40 @@ def run_creative_job(inst: Installed, workspace: Path) -> dict:
             found.append("history")
         return [f"{label} compact view leaks {item}" for item in found]
 
-    for stage in ("S2", "S3"):
-        for path in stages[stage]:
-            text = (path / "packet.txt").read_text(encoding="utf-8")
-            privacy = delivered_section(text, "docs/policies/PRIVACY-POLICY.md")
-            if "## Rules a worker follows" not in privacy:
-                raise JobError(f"{stage}: delivered privacy policy omits the worker rules section")
-            if "## 1. The separation" in privacy or "## 2. Secrets" in privacy:
-                raise JobError(f"{stage}: delivered privacy policy is not limited to the worker rules")
-            evidence_body = delivered_section(text, ".ariadne/creative-evidence.json")
-            if "Depth:" not in evidence_body or "design-direction" not in evidence_body:
-                raise JobError(f"{stage}: compact creative evidence is missing depth or selected skills")
-            problems.extend(bookkeeping_problems(evidence_body, f"{stage} creative-evidence.json"))
+    try:
+        for stage in ("S2", "S3"):
+            for path in stages[stage]:
+                text = (path / "packet.txt").read_text(encoding="utf-8")
+                privacy = delivered_section(text, "docs/policies/PRIVACY-POLICY.md")
+                if "## Rules a worker follows" not in privacy:
+                    raise JobError(f"{stage}: delivered privacy policy omits the worker rules section")
+                if "## 1. The separation" in privacy or "## 2. Secrets" in privacy:
+                    raise JobError(f"{stage}: delivered privacy policy is not limited to the worker rules")
+                evidence_body = delivered_section(text, ".ariadne/creative-evidence.json")
+                if "Depth:" not in evidence_body or "design-direction" not in evidence_body:
+                    raise JobError(f"{stage}: compact creative evidence is missing depth or selected skills")
+                problems.extend(bookkeeping_problems(evidence_body, f"{stage} creative-evidence.json"))
 
-    s4b_text = (s4b_dir / "packet.txt").read_text(encoding="utf-8")
-    operations_body = delivered_section(s4b_text, ".ariadne/creative-operations.json")
-    for token in (
-        "design-thesis", "signature-moment", "fixed-typography",
-        "turns into a horizontal sound trace that follows the voice",
-        "along the edge of the narrow screen",
-        "record-operations", "never by hand",
-    ):
-        if token not in operations_body:
-            raise JobError(f"S4B compact creative-operations view omits: {token}")
-    problems.extend(bookkeeping_problems(operations_body, "S4B creative-operations.json"))
+        s4b_text = (s4b_dir / "packet.txt").read_text(encoding="utf-8")
+        operations_body = delivered_section(s4b_text, ".ariadne/creative-operations.json")
+        for token in (
+            "design-thesis", "signature-moment", "fixed-typography",
+            "turns into a horizontal sound trace that follows the voice",
+            "along the edge of the narrow screen",
+            "record-operations", "never by hand",
+        ):
+            if token not in operations_body:
+                raise JobError(f"S4B compact creative-operations view omits: {token}")
+        problems.extend(bookkeeping_problems(operations_body, "S4B creative-operations.json"))
 
-    # Both finish checks must reach the S4B build sheet.
-    for token in ("FINISH CHECKS", "390 and 1440", "No decoration", "fixed or sticky bar", "QA.md"):
-        if token not in s4b_text:
-            raise JobError(f"S4B packet omits finish check token: {token}")
-    if problems:
-        raise JobError("creative compact sheet problems: " + "; ".join(problems))
+        # Both finish checks must reach the S4B build sheet.
+        for token in ("FINISH CHECKS", "390 and 1440", "No decoration", "fixed or sticky bar", "QA.md"):
+            if token not in s4b_text:
+                raise JobError(f"S4B packet omits finish check token: {token}")
+        if problems:
+            raise JobError("creative compact sheet problems: " + "; ".join(problems))
+    except JobError as exc:
+        raise JobError(f"{exc} [packet bytes {sizes}]") from exc
 
     status_result = inst.runtime_cmd("status", "--project", str(project), "--json")
     if status_result.returncode != 0:
@@ -1250,10 +1257,6 @@ def run_creative_job(inst: Installed, workspace: Path) -> dict:
     status_payload = json.loads(status_result.stdout)
     if status_payload.get("current_boundary") != "S5":
         raise JobError(f"status reports boundary {status_payload.get('current_boundary')!r}, not S5")
-    sizes = {
-        stage: (stages[stage][-1] / "packet.txt").stat().st_size
-        for stage in expected_stages
-    }
     return {
         "packets": {stage: len(paths) for stage, paths in stages.items()},
         "bytes": sizes,

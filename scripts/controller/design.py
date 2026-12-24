@@ -17,6 +17,9 @@ def creative_plan(args: argparse.Namespace) -> int:
     run_root, state = resolve_and_load(args)
     entry, packet = current_packet(state, allow_project_drift=True)
     project = Path(state["project"])
+    seal_problems = POLICY.record_seal_problems(state, project)
+    if seal_problems:
+        raise RuntimeError_("; ".join(seal_problems))
     late = False
     if entry["stage"] != "S1":
         if CREATIVE.ledger_path(project).exists():
@@ -56,6 +59,7 @@ def creative_plan(args: argparse.Namespace) -> int:
             "usefulness": "useful",
         })
         destination = CREATIVE.save_ledger(project, ledger)
+        seal_ledger(run_root, state, CREATIVE.LEDGER_RELATIVE.as_posix(), destination)
     except (json.JSONDecodeError, CREATIVE.CreativeError) as exc:
         raise RuntimeError_(str(exc)) from exc
     selected = [item for item in ledger["skills"] if item.get("selected")]
@@ -92,6 +96,9 @@ def record_creative(args: argparse.Namespace) -> int:
     """Apply structured skill, source, conflict, direction, or decision evidence."""
     run_root, state = resolve_and_load(args)
     project = Path(state["project"])
+    seal_problems = POLICY.record_seal_problems(state, project)
+    if seal_problems:
+        raise RuntimeError_("; ".join(seal_problems))
     ledger = CREATIVE.load_ledger(project)
     if ledger is None:
         raise RuntimeError_("Creative planning has not been recorded for this project")
@@ -105,6 +112,7 @@ def record_creative(args: argparse.Namespace) -> int:
         if problems:
             raise CREATIVE.CreativeError("; ".join(problems))
         destination = CREATIVE.save_ledger(project, ledger)
+        seal_ledger(run_root, state, CREATIVE.LEDGER_RELATIVE.as_posix(), destination)
     except (json.JSONDecodeError, CREATIVE.CreativeError) as exc:
         raise RuntimeError_(str(exc)) from exc
     creative_summary = CREATIVE.summary(ledger)
@@ -132,8 +140,13 @@ def creative_check(args: argparse.Namespace) -> int:
     run_root, state = resolve_and_load(args)
     entry, _packet = current_packet(state, allow_project_drift=True)
     project = Path(state["project"])
-    ledger = CREATIVE.load_ledger(project)
-    problems = CREATIVE.project_problems(project, entry["stage"])
+    seal_problems = POLICY.record_seal_problems(state, project)
+    if seal_problems:
+        ledger = None
+        problems = seal_problems
+    else:
+        ledger = CREATIVE.load_ledger(project)
+        problems = CREATIVE.project_problems(project, entry["stage"])
     payload = {
         "status": "ready" if not problems else "blocked",
         "project": str(project),
@@ -158,11 +171,15 @@ def operations_plan(args: argparse.Namespace) -> int:
     """Derive post-G1 implementation and visual-QA targets from locked documents."""
     run_root, state = resolve_and_load(args)
     project = Path(state["project"])
+    seal_problems = POLICY.record_seal_problems(state, project)
+    if seal_problems:
+        raise RuntimeError_("; ".join(seal_problems))
     if OPERATIONS.ledger_path(project).exists():
         raise RuntimeError_("Creative operations planning is already recorded; do not replace its evidence")
     try:
         ledger = OPERATIONS.create_ledger(project)
         destination = OPERATIONS.save_ledger(project, ledger)
+        seal_ledger(run_root, state, OPERATIONS.LEDGER_RELATIVE.as_posix(), destination)
     except OPERATIONS.OperationsError as exc:
         raise RuntimeError_(str(exc)) from exc
     state["updated_at"] = now()
@@ -184,6 +201,9 @@ def operations_plan(args: argparse.Namespace) -> int:
 def record_operations(args: argparse.Namespace) -> int:
     run_root, state = resolve_and_load(args)
     project = Path(state["project"])
+    seal_problems = POLICY.record_seal_problems(state, project)
+    if seal_problems:
+        raise RuntimeError_("; ".join(seal_problems))
     ledger = OPERATIONS.load_ledger(project)
     if ledger is None:
         raise RuntimeError_("Post-G1 creative operations planning has not been recorded")
@@ -197,6 +217,7 @@ def record_operations(args: argparse.Namespace) -> int:
         if problems:
             raise OPERATIONS.OperationsError("; ".join(problems))
         destination = OPERATIONS.save_ledger(project, ledger)
+        seal_ledger(run_root, state, OPERATIONS.LEDGER_RELATIVE.as_posix(), destination)
     except (json.JSONDecodeError, OPERATIONS.OperationsError) as exc:
         raise RuntimeError_(str(exc)) from exc
     result = OPERATIONS.summary(ledger)
@@ -226,14 +247,23 @@ def record_operations(args: argparse.Namespace) -> int:
 def operations_check(args: argparse.Namespace) -> int:
     run_root, state = resolve_and_load(args)
     project = Path(state["project"])
-    ledger = OPERATIONS.load_ledger(project)
-    problems = OPERATIONS.project_problems(project, args.require)
+    seal_problems = POLICY.record_seal_problems(state, project)
+    if seal_problems:
+        ledger = None
+        problems = seal_problems
+    else:
+        ledger = OPERATIONS.load_ledger(project)
+        problems = OPERATIONS.project_problems(project, args.require)
     payload = {
         "status": "ready" if ledger is not None and not problems else "blocked",
         "project": str(project),
         "summary": OPERATIONS.summary(ledger),
         "required_evidence": args.require,
-        "problems": problems if ledger is not None else ["post-G1 creative operations are not recorded"],
+        "problems": (
+            problems
+            if (ledger is not None or seal_problems)
+            else ["post-G1 creative operations are not recorded"]
+        ),
     }
     if args.json:
         print(json.dumps(payload, indent=2, sort_keys=True))
@@ -246,6 +276,95 @@ def operations_check(args: argparse.Namespace) -> int:
         print("Ready. Approved decisions, implementation mappings, visual evidence, and creative review remain traceable.")
         print("From you: nothing right now.")
     return 0 if not payload["problems"] else 2
+
+
+def record_revision(args: argparse.Namespace) -> int:
+    """Re-record stale evidence for one changed document; grants no gate."""
+    run_root, state = resolve_and_load(args)
+    project = Path(state["project"]).resolve()
+    seal_problems = POLICY.record_seal_problems(state, project)
+    if seal_problems:
+        raise RuntimeError_("; ".join(seal_problems))
+    reason = str(getattr(args, "reason", "") or "").strip()
+    if not reason:
+        raise RuntimeError_("record-revision needs a reason: why the document changed")
+    raw_file = str(getattr(args, "file", "") or "").strip()
+    if not raw_file:
+        raise RuntimeError_("record-revision needs the changed document with --file")
+    target = Path(raw_file)
+    if not target.is_absolute():
+        target = project / target
+    target = target.resolve()
+    try:
+        target.relative_to(project)
+    except ValueError as exc:
+        raise RuntimeError_(
+            "record-revision only re-records documents inside the project repository"
+        ) from exc
+    if not target.is_file() or target.stat().st_size == 0:
+        raise RuntimeError_(f"record-revision cannot re-record a missing or empty document: {target}")
+    creative_ledger = CREATIVE.load_ledger(project)
+    operations_ledger = OPERATIONS.load_ledger(project)
+    if creative_ledger is None and operations_ledger is None:
+        raise RuntimeError_(
+            "nothing recorded for this project has changed; record-revision has nothing to update"
+        )
+    creative_updates = 0
+    operations_updates = 0
+    try:
+        if creative_ledger is not None:
+            creative_updates = CREATIVE.revise_artifact(project, creative_ledger, target, reason)
+        if operations_ledger is not None:
+            operations_updates = OPERATIONS.revise_artifact(project, operations_ledger, target, reason)
+    except (CREATIVE.CreativeError, OPERATIONS.OperationsError) as exc:
+        raise RuntimeError_(str(exc)) from exc
+    if not creative_updates and not operations_updates:
+        raise RuntimeError_(
+            f"nothing recorded for {target.name} has changed; record-revision has nothing to update"
+        )
+    target_text = str(target)
+    remaining: list[str] = []
+    if creative_ledger is not None and creative_updates:
+        remaining.extend(
+            problem for problem in CREATIVE.ledger_problems(project, creative_ledger)
+            if target_text in problem
+        )
+    if operations_ledger is not None and operations_updates:
+        remaining.extend(
+            problem for problem in OPERATIONS.ledger_problems(project, operations_ledger)
+            if target_text in problem
+        )
+    if remaining:
+        raise RuntimeError_(
+            f"record-revision cannot make {target.name} current: " + "; ".join(remaining)
+        )
+    saved: list[str] = []
+    if creative_updates:
+        destination = CREATIVE.save_ledger(project, creative_ledger)
+        seal_ledger(run_root, state, CREATIVE.LEDGER_RELATIVE.as_posix(), destination)
+        saved.append(str(destination))
+    if operations_updates:
+        destination = OPERATIONS.save_ledger(project, operations_ledger)
+        seal_ledger(run_root, state, OPERATIONS.LEDGER_RELATIVE.as_posix(), destination)
+        saved.append(str(destination))
+    state["updated_at"] = now()
+    write_state(run_root, state)
+    append_log(
+        run_root,
+        "Document revision recorded",
+        "A changed document was re-recorded against the same decisions; no gate or approval changed.",
+        (
+            f"Re-recorded {creative_updates} creative-evidence record(s) and "
+            f"{operations_updates} creative-operations record(s) for {target.name}."
+        ),
+        saved,
+        f"Reason: {reason}",
+        state.get("next", "Continue from the current verified boundary."),
+    )
+    print(f"Done. I re-recorded {creative_updates + operations_updates} record(s) for {target.name}.")
+    print("No gate or approval was changed.")
+    print("From you: nothing right now.")
+    return 0
 
 
 # ---------------------------------------------------- AR-202D design intelligence

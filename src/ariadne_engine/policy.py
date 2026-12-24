@@ -37,6 +37,7 @@ from pathlib import Path
 from typing import Mapping
 
 from . import contracts, review as review_module
+from .serialization import canonical_json
 from .contracts import (
     APPROVAL_CHANNEL_HUMAN,
     GATE_SUBJECT_TYPES,
@@ -108,6 +109,44 @@ def transport_tool():
 
 def sha256_file(path: Path) -> str:
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def record_digest(value) -> str:
+    """Canonical digest of one ledger value (sorted JSON keys, tight separators)."""
+    return hashlib.sha256(canonical_json(value).encode("utf-8")).hexdigest()
+
+
+def record_seal_problems(state: dict, project: Path) -> list[str]:
+    """Ledger files whose bytes no longer match the seal saved with run state.
+
+    The seal is kept in the run folder, not in the ledger, so a hand edit to the
+    record file cannot update its own seal. A run with no seals behaves as before.
+    """
+    seals = state.get("record_seals") if isinstance(state, dict) else None
+    if not isinstance(seals, dict):
+        return []
+    problems: list[str] = []
+    for key, seal in seals.items():
+        if not isinstance(seal, dict):
+            continue
+        ledger = Path(project) / str(key)
+        copy_path = str(seal.get("copy", ""))
+        expected = str(seal.get("digest", ""))
+        changed = False
+        if not ledger.is_file():
+            changed = True
+        else:
+            try:
+                value = json.loads(ledger.read_text(encoding="utf-8"))
+                changed = record_digest(value) != expected
+            except (OSError, ValueError, TypeError):
+                changed = True
+        if changed:
+            problems.append(
+                f"{key} was changed outside Ariadne; a hand edit is not evidence. "
+                f"Copy {copy_path} back over it, then use record-revision if a document changed."
+            )
+    return problems
 
 
 def tool(name: str):
@@ -347,6 +386,9 @@ def creative_evidence_problems(state: dict, project: Path) -> list[str]:
     """The creative-evidence requirement, enforced at the S3 -> S4A boundary."""
     if not state.get("creative_evidence_required"):
         return []
+    seal_problems = record_seal_problems(state, Path(project))
+    if seal_problems:
+        return seal_problems
     creative = _tool("creative")
     ledger = creative.load_ledger(Path(project))
     if ledger is None:
@@ -575,6 +617,13 @@ def creative_evidence_requirement(state: dict, project: Path, stage: str) -> dic
     if not state.get("creative_evidence_required"):
         return requirement
     requirement["required"] = True
+    seal_problems = record_seal_problems(state, Path(project))
+    if seal_problems:
+        requirement.update({
+            "state": "stale",
+            "detail": "; ".join(seal_problems),
+        })
+        return requirement
     creative = _tool("creative")
     ledger = creative.load_ledger(Path(project))
     if ledger is None:
@@ -624,6 +673,14 @@ def operations_evidence_requirement(state: dict, project: Path, level: str) -> d
     }
     if not state.get("creative_evidence_required"):
         return requirement
+    requirement["required"] = True
+    seal_problems = record_seal_problems(state, Path(project))
+    if seal_problems:
+        requirement.update({
+            "state": "stale",
+            "detail": "; ".join(seal_problems),
+        })
+        return requirement
     ledger_path = Path(project) / ".ariadne" / "creative-operations.json"
     if not ledger_path.exists():
         requirement.update({
@@ -633,7 +690,6 @@ def operations_evidence_requirement(state: dict, project: Path, level: str) -> d
         })
         return requirement
     operations = _tool("operations")
-    requirement["required"] = True
     problems = list(operations.project_problems(Path(project), level))
     requirement["evidence"] = [str(ledger_path)]
     if problems:

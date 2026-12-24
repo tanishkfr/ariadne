@@ -1029,6 +1029,9 @@ def finish_worker_validation(
 def validate_worker(args: argparse.Namespace) -> int:
     """Independently validate one S4B result and contain failures before S5."""
     run_root, state = resolve_and_load(args)
+    seal_problems = POLICY.record_seal_problems(state, Path(state["project"]))
+    if seal_problems:
+        raise RuntimeError_("; ".join(seal_problems))
     entry, packet = current_packet(state, allow_project_drift=True)
     if entry["stage"] != "S4B":
         raise RuntimeError_("Independent worker validation belongs to the current S4B boundary")
