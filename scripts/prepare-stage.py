@@ -2642,6 +2642,7 @@ def prepare(args: argparse.Namespace, context_plan: dict | None = None) -> Path:
         "worker": worker,
         "project_baseline": project_baseline,
         "ariadne_commit": git_head(),
+        "runtime_version": release_version(),
         "project": str(project),
         "parent_id": parent.get("packet_id") if parent else None,
         "parent_manifest": str((parent_dir / MANIFEST_NAME).resolve()) if parent_dir else None,
@@ -2841,6 +2842,7 @@ def prepare_task(args: argparse.Namespace, context_plan: dict | None = None) -> 
         "worker": worker,
         "project_baseline": project_baseline,
         "ariadne_commit": git_head(),
+        "runtime_version": release_version(),
         "project": str(project),
         "parent_id": str(parent_record.get("packet_id", "")) if parent_record else None,
         "parent_manifest": str(parent_manifest_path) if parent_manifest_path else None,
@@ -2942,6 +2944,11 @@ No task events have been recorded. Preparation is not execution.
     return output
 
 
+def release_version() -> str:
+    path = ROOT / "VERSION"
+    return read(path).strip() if path.is_file() else "unknown"
+
+
 def resolve_source_path(entry: dict, manifest: dict) -> Path:
     if entry["kind"].startswith(("project", "continuation", "writing")):
         return Path(entry["path"])
@@ -3021,18 +3028,23 @@ def verify_packet(packet_dir: Path) -> list[str]:
         if "ARIADNE EXISTING-PROJECT ADOPTION CONTEXT" not in packet:
             problems.append("S1 adoption packet is missing its non-destructive context")
 
+    # A sheet made by another Ariadne version quotes that version's rule files, so
+    # a changed rule file is not damage there. The sheet itself is still checked.
+    same_version = manifest.get("runtime_version") == release_version()
     expected_labels = []
     for entry in manifest.get("sources", []):
         source_path = resolve_source_path(entry, manifest)
-        if not source_path.is_file():
-            problems.append(f"source missing: {entry['path']}")
-            continue
-        current = sha256_file(source_path)
-        if current != entry.get("source_sha256"):
-            expected_content = entry.get("content_sha256")
-            current_content = sha256_text(read(source_path)) if expected_content else None
-            if not expected_content or current_content != expected_content:
-                problems.append(f"stale source: {entry['path']}")
+        from_project = entry["kind"].startswith(("project", "continuation", "writing"))
+        if from_project or same_version:
+            if not source_path.is_file():
+                problems.append(f"source missing: {entry['path']}")
+                continue
+            current = sha256_file(source_path)
+            if current != entry.get("source_sha256"):
+                expected_content = entry.get("content_sha256")
+                current_content = sha256_text(read(source_path)) if expected_content else None
+                if not expected_content or current_content != expected_content:
+                    problems.append(f"stale source: {entry['path']}")
         if entry.get("delivered", True):
             expected_labels.append(entry["label"])
             header = (

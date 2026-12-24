@@ -690,6 +690,24 @@ def self_test() -> int:
         manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         case("changed normalised canonical source is stale", any("stale source" in p for p in verify_packet(s3_dir)))
 
+        # An upgrade changes rule files; a sheet already handed out must stay usable.
+        manifest["runtime_version"] = "2.4.0"
+        manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        case("a sheet made by an earlier Ariadne survives a changed rule file", not verify_packet(s3_dir))
+        packet_path.write_text(stale_packet + "edited\n", encoding="utf-8")
+        case(
+            "a sheet made by an earlier Ariadne is still refused when edited",
+            any("packet hash mismatch" in p for p in verify_packet(s3_dir)),
+        )
+        del manifest["runtime_version"]
+        manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        packet_path.write_text(stale_packet, encoding="utf-8")
+        case("a sheet from before versions were recorded counts as earlier", not verify_packet(s3_dir))
+        case(
+            "a new sheet records the Ariadne version that made it",
+            json.loads(manifest_original).get("runtime_version") == read(ROOT / "VERSION").strip(),
+        )
+
         packet_path.write_text(packet_original, encoding="utf-8")
         manifest = json.loads(manifest_original)
         canonical = next(source for source in manifest["sources"] if source["path"] == canonical_name)
