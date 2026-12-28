@@ -66,6 +66,19 @@ one waiting for your approval.
 - A design record made by 2.4.0 holds only the first line of a wrapped thesis or
   signature moment, so a later change to the other lines of that record is not
   noticed. Records made by 2.5.0 hold all of it.
+- **Some requests to wipe or send are not stopped.** These stops are word rules,
+  not a lock; read what your agent is about to do. Known examples that are let
+  through:
+  - "add a script which wipes the database" (also "where" and "which");
+  - "fix the wipe script" followed by "do it" on a new line, or "invoke it";
+  - "the form is broken so delete all files", "get the broken site published";
+  - "I want the newsletter sent to the mailing list", "sent out", "pushed to
+    GitHub";
+  - "fix the delete script and run it".
+- **Some harmless changes are held back and ask you first,** for example
+  "change the publish button to use our brand color".
+- Keep the design thesis on one bold line. Direction approval reads only that
+  line, and refuses a sentence bolded across two.
 - Very vague requests ("is this good?", "deploy it") ask one question.
 - A screenshot or other visual record that changed cannot be recorded again;
   take a new one.

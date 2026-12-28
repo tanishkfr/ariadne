@@ -9,7 +9,7 @@ How this system has changed, and why.
 Write the lesson, not the client ([PRIVACY-POLICY.md](docs/policies/PRIVACY-POLICY.md)).
 
 ---
-## 2.5.0 - 2026-12-25 - LOCAL CANDIDATE, NOT PUBLISHED
+## 2.5.0 - 2026-12-28 - LOCAL CANDIDATE, NOT PUBLISHED
 
 Six faults found by running the downloaded 2.4.0 product, and four more found by
 a with/without comparison on a design brief.
@@ -44,8 +44,8 @@ a with/without comparison on a design brief.
 - "Fix the publish button" was held back as a publish. A deploy or wipe word
   that only names a part is now left alone, and only when nothing else in the
   request could be doing it. Running a deploy or wipe script now asks first.
-- Found by a second review: a broken thing mentioned anywhere in a sentence
-  switched off the publish and wipe stops; publish wishes "in production" or
+- Found by a second review: a broken thing mentioned in another part of a
+  sentence could switch off the publish and wipe stops (narrowed, not closed); publish wishes "in production" or
   "sent to users" were not stopped; the Codex skill description file could not
   be read because of an unescaped quote; the host notes and guides claimed live
   checks and removed features.
@@ -53,6 +53,11 @@ a with/without comparison on a design brief.
   Cause: two builds of one commit gave different checksums, and a Windows-made
   checksum list cannot be checked with `sha256sum -c` on Mac or Linux.
 - The bundled capability list was rechecked on 2026-12-25.
+
+**Known and not fixed.** A recheck found requests to wipe or send that are still
+let through, two groups of them introduced by the fixes above ("a script which
+wipes the database"; "do it" on a second line after a wipe script). The release
+notes list them.
 
 **Removed.** The bounded Decision Runtime and decision records: the `decide`,
 `decision-trace` and `decision-runtime` commands, and the decision functions of
