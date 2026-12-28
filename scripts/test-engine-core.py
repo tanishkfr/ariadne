@@ -1054,6 +1054,92 @@ def legacy_decision_state_checks(engine, root: Path) -> None:
           and decisions["batches"][0]["results"] == [{"question_id": "failure-class", "status": "answered"}])
 
 
+def thesis_checks(root: Path) -> None:
+    """The whole approved thesis counts when a changed DESIGN.md is re-recorded."""
+    spec = importlib.util.spec_from_file_location(
+        "ariadne_thesis_operations", ROOT / "scripts" / "creative-operations.py"
+    )
+    operations = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(operations)
+
+    first = "**A speaking line makes sound visible**"
+    guidance = (
+        "> One sentence naming the organising idea.\n"
+        "> **Test: does it tell you what to do?** If not, it is a mood.\n"
+        "> Banned: clean, modern.\n\n"
+    )
+    shapes = {
+        "a bold line that wraps into plain text": first + "\nthrough one typographic gesture.",
+        "two bold lines": first + "\n**through one typographic gesture.**",
+        "one bold sentence over two lines": "**A speaking line makes sound visible\nthrough one typographic gesture.**",
+        "the template's guidance left in": guidance + "**A speaking line makes sound visible through one typographic gesture.**",
+    }
+    follow = "\nTest: it names the hero image.\nBanned: sleek.\nThe tension: archival but immediate."
+    whole = "A speaking line makes sound visible through one typographic gesture."
+
+    def project_with(name: str, body: str) -> Path:
+        project = design_project(root / name, "placeholder")
+        design = project / "DESIGN.md"
+        design.write_text(
+            design.read_text(encoding="utf-8").replace("**placeholder**", body), encoding="utf-8"
+        )
+        (project / "PROJECT.md").write_text("# PROJECT\n", encoding="utf-8")
+        (project / "HANDOFF.md").write_text("# HANDOFF\n", encoding="utf-8")
+        (project / "AGENTS.md").write_text(
+            "## Current state\n\n| **Stage** | `S4A` |\n| **Last gate passed** | `G1` |\n", encoding="utf-8"
+        )
+        return project
+
+    def refused(project: Path, ledger: dict) -> bool:
+        try:
+            operations.revise_artifact(project, ledger, project / "DESIGN.md", "fixture")
+        except operations.OperationsError as exc:
+            return "different requirement set or decision" in str(exc)
+        return False
+
+    def edit(project: Path, old: str, new: str) -> None:
+        design = project / "DESIGN.md"
+        text = design.read_text(encoding="utf-8")
+        assert old in text
+        design.write_text(text.replace(old, new), encoding="utf-8")
+
+    for index, (name, body) in enumerate(shapes.items()):
+        project = project_with(f"new-{index}", body + follow)
+        ledger = {"requirements": operations.derive_requirements(project)}
+        decision = ledger["requirements"][0]["decision"]
+        check(f"the whole thesis is recorded, and no label after it: {name}", decision == whole)
+        edit(project, "typographic gesture.", "colour change.")
+        check(f"a changed thesis is noticed: {name}", refused(project, ledger))
+
+        # What 2.4.0 and the earlier 2.5.0 candidate recorded: the first candidate line only.
+        project = project_with(f"old-{index}", body + follow)
+        ledger = {"requirements": operations.derive_requirements(project)}
+        row = ledger["requirements"][0]
+        legacy = (
+            "> One sentence naming the organising idea." if name.startswith("the template")
+            else "A speaking line makes sound visible"
+        )
+        row.pop("decision_covers", None)
+        row["decision"] = legacy
+        row["design_source"]["anchor"] = legacy
+        edit(project, "Banned: sleek.", "Banned: sleek, elegant.")
+        try:
+            operations.revise_artifact(project, ledger, project / "DESIGN.md", "fixture")
+            reopened = True
+        except operations.OperationsError:
+            reopened = False
+        check(
+            f"an earlier trace still opens, and keeps what it recorded: {name}",
+            reopened and row["decision"] == legacy
+            and not operations.artifact_problems(row["design_source"], "requirement"),
+        )
+
+    project = project_with("appended", first + follow)
+    ledger = {"requirements": operations.derive_requirements(project)}
+    edit(project, first, first + "\nbut only after dark.")
+    check("a line added under a one-line thesis is noticed", refused(project, ledger))
+
+
 def design_checks(engine, root: Path) -> None:
     """AR-202D: design characterisation, references, direction, evidence, critique."""
     design = engine.design
@@ -3292,6 +3378,7 @@ def main() -> int:
         event_checks(engine, root)
         evidence_checks(engine, root)
         design_checks(engine, root)
+        thesis_checks(root / "thesis")
         hardening_checks(engine, root)
         ar203_checks(engine, root)
         ar204_checks(engine, root)

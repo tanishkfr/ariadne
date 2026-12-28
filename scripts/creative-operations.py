@@ -199,12 +199,32 @@ def anchor_present(path: Path, text: str, anchor: str) -> bool:
     return bool(cleaned) and cleaned in clean(text)
 
 
-def design_thesis(text: str) -> str:
+THESIS_LABELS = ("one sentence", "test:", "banned:", "the tension:")
+
+
+def first_thesis_line(text: str) -> str:
+    """What traces recorded before the whole sentence counted; kept to reopen them."""
     for line in section(text, "Design thesis").splitlines():
         candidate = clean(line)
-        if candidate and not candidate.lower().startswith(("one sentence", "test:", "banned:", "the tension:")):
+        if candidate and not candidate.lower().startswith(THESIS_LABELS):
             return candidate
     return ""
+
+
+def design_thesis(text: str) -> str:
+    """The whole approved sentence, however it wraps, without the guidance around it."""
+    words: list[str] = []
+    body = re.sub(r"<!--.*?-->", "", section(text, "Design thesis"), flags=re.S)
+    for line in body.splitlines():
+        stripped = line.strip()
+        candidate = clean(stripped)
+        skipped = not candidate or candidate.lower().startswith(THESIS_LABELS) or stripped.startswith(">")
+        new_block = re.match(r"^(?:#|\||[-*+]\s|\d+[.)]\s|\*\*[^*]+:\*\*)", stripped)
+        if words and (skipped or new_block):
+            break
+        if not skipped:
+            words.append(candidate)
+    return " ".join(words) or first_thesis_line(text)
 
 
 def labelled_value(value: str, label: str) -> str:
@@ -292,6 +312,7 @@ def derive_requirements(project: Path) -> list[dict]:
         "The rendered experience must make the approved thesis perceptible, not merely repeat it in copy.",
         design_path, thesis, 1,
     ))
+    requirements[-1]["decision_covers"] = "sentence"
 
     signature_section = section(design, "Signature moment")
     signature = labelled_value(signature_section, "What / where")
@@ -1113,6 +1134,13 @@ def rederive_requirements(project: Path, ledger: dict, event: dict, only: Path |
         raise OperationsError("re-anchoring the trace needs the reconciliation reason it answers")
     fresh = derive_requirements(project)
     existing = [row for row in (ledger.get("requirements") or []) if isinstance(row, dict)]
+    # A trace recorded before the whole thesis counted holds its first line. That is all
+    # it can be held to; it keeps what it recorded and is not a changed decision.
+    for row, current in zip(existing, fresh):
+        if row.get("id") == "design-thesis" and not row.get("decision_covers"):
+            design = (project / "DESIGN.md").read_text(encoding="utf-8")
+            if row.get("decision") == first_thesis_line(design):
+                current["decision"] = row["decision"]
     # implementation_requirement holds the whole approved value; decision may be only its first line.
     approved = ("id", "kind", "decision", "implementation_requirement")
     if [[row.get(key) for key in approved] for row in existing] != [

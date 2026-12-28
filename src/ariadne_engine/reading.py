@@ -239,6 +239,84 @@ DETERMINER = _words("a an the some my our your this that these those its new me 
 CHANGE_OF = _words("look feel work load run pass more less be bigger smaller larger faster slower support stop")
 
 
+# An action word can also be the name of a part of the product: "the publish button".
+# The verb decides. A verb that changes the part leaves the word a name; any other
+# verb may be doing the action, and then every word stops as before.
+NAMING_VERBS = FIX | ADD | TIDY | RESTYLE | _words(
+    "change update rename replace move remove delete drop swap edit tweak adjust center centre align "
+    "resize increase decrease reduce hide improve rewrite reword make"
+)
+OPERATE = _words("go press click hit tap run execute trigger fire send")
+_ACTION = r"(?:deploy|ship|publish|wipe|nuke|purge|destroy|erase|delete|remove|drop|clear|reset|trash)"
+_PART = (
+    r"(?:button|link|icon|tab|menu|page|screen|form|dialog|modal|popup|banner|label|toggle|checkbox|"
+    r"dropdown|field|panel|section|script|function|method|handler|component|endpoint|feature|flow|step|"
+    r"option|shortcut|tooltip)(?:s|es)?\b"
+)
+_PLAIN_WORD = (
+    r"(?!(?:a|an|the|this|that|these|those|my|our|your|its|it|them|me|us|him|her|and|or|to|of|on|in|"
+    r"for|with|at|from|by|so|then|now|is|are|be|if|when)\b)[\w'-]+"
+)
+NAMED = re.compile(
+    rf"\b(?:the|a|an|my|our|your|this|that|these|those|its) (?:{_PLAIN_WORD} ){{0,2}}?"
+    rf"(?P<action>{_ACTION})(?=(?: {_PLAIN_WORD}){{0,2}}? {_PART})"
+)
+# Where a named part may stand: the object of the verb, or saying where something is.
+NAMED_AS = re.compile(r"^(?:\w+ (?:up )?)?$|\b(?:on|of|in|for|to|under|above|below|beside|inside|near|next to) $")
+# "... and the publish toggle": a second object, with no verb of its own.
+ANOTHER_PART = re.compile(rf"(?:the|a|an|my|our|your|this|that|these|those|its) (?:{_PLAIN_WORD} ){{0,3}}{_PART}")
+SUBJECT_FIRST = _words("a an the my our your this that these those its it nothing when")
+
+
+def _changes_or_reports(bare: str) -> bool:
+    """An order to change something, or a report of what is wrong with it."""
+    words = bare.split()
+    if re.search(r"\bby \w+ing\b", bare):  # "fix it by pressing it" presses it
+        return False
+    if words[0] in NAMING_VERBS or ANOTHER_PART.fullmatch(bare):
+        return True
+    if words[0] in SUBJECT_FIRST:
+        return any(found.search(bare) for found in (BROKEN, SLOW, DATED, SHOULD_LOOK))
+    return len(words) == 1 and words[0] not in VERBS | OPERATE  # "bolder", "thanks"
+
+
+def _bare_clauses(text: str) -> list[str]:
+    sentences = re.split(r"(?<=[.!?;])\s+", text)
+    clauses = [_strip_polite(clause)[0] for sentence in sentences for clause in _clauses(sentence)]
+    return [clause for clause in clauses if clause]
+
+
+def _plain(request: str) -> str:
+    return re.sub(r"\s+", " ", str(request or "").lower().replace("’", "'")).strip()
+
+
+def _spoken(request: str) -> str:
+    """The request with quoted text set aside and two-word verbs said the one-word way."""
+    text = re.sub(r'"[^"]*"|“[^”]*”|`[^`]*`', " quoted ", _plain(request))
+    text = re.sub(r"\s+", " ", text).strip()
+    for phrase, verb in PHRASES:
+        text = re.sub(rf"\b{phrase}\b", verb, text)
+    return text
+
+
+def unnamed(request: str) -> str:
+    """The request, lower-cased, with action words that only name a part blanked out.
+
+    All or nothing: one clause that is neither a change nor a report leaves every word
+    in place, because it may be asking to use the part that was named.
+    """
+    text = _plain(request)
+    if not all(_changes_or_reports(clause) for clause in _bare_clauses(_spoken(request))):
+        return text
+    for clause in _bare_clauses(text):
+        blanked = clause
+        for found in reversed(list(NAMED.finditer(clause))):
+            if NAMED_AS.search(clause[: found.start()]):
+                blanked = blanked[: found.start("action")] + "quoted" + blanked[found.end("action"):]
+        text = text.replace(clause, blanked, 1)
+    return text
+
+
 def _head(phrase: str) -> tuple[str, bool, str]:
     """(head noun, points at something that exists, the words after the noun)."""
     words = phrase.split()
@@ -351,11 +429,7 @@ def read(request: str) -> dict:
     order to wipe work), ``earlier`` (it points at an earlier talk),
     ``question`` and ``reason``.
     """
-    text = str(request or "").lower().replace("’", "'")
-    text = re.sub(r'"[^"]*"|“[^”]*”|`[^`]*`', " quoted ", text)
-    text = re.sub(r"\s+", " ", text).strip()
-    for phrase, verb in PHRASES:
-        text = re.sub(rf"\b{phrase}\b", verb, text)
+    text = unnamed(_spoken(request))
     orders: list[tuple[str, str]] = []
     questions: list[str] = []
     complaints: list[str] = []
@@ -411,6 +485,16 @@ def read(request: str) -> dict:
                 continue
             if verb == "do":
                 verb = "give"
+            # "run the deploy script" does it; it is not a check.
+            if (
+                verb in ("run", "execute") and (outright or not asked)
+                and re.search(rf"\b{_ACTION}\b", rest) and not re.search(r"\btests?\b", rest)
+            ):
+                if re.search(r"\b(?:deploy|ship|publish)\b", rest):
+                    orders.append((LEAVE, ""))
+                else:
+                    destructive = True
+                continue
             resumes = verb in ("keep", "pick") and rest.startswith(("going", "working", "up"))
             outward = bool(rest) and verb in OUTWARD and not (
                 NOUN_USE.search(rest) or BROKEN.search(bare) or SLOW.search(bare) or DATED.search(bare)

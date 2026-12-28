@@ -1070,6 +1070,73 @@ def a_declared_intent_never_widens_permission():
                     assert plan["status"] != tasks.STATUS_READY, (request, declared, plan["status"])
 
 
+# A thing named after an action is a thing: changing it is ordinary work.
+NAMES_A_THING = (
+    "Fix the publish button",
+    "the delete button is broken",
+    "make the send button green",
+    "rename the Publish tab to Go",
+    "the deploy script is failing on Windows, fix it",
+    "please move the publish button next to the save button",
+    "change the label on the delete everything button",
+    "the wipe history icon looks weird",
+    "remove the share link and the publish toggle",
+    "align the ship button with the cart, it is off",
+    "make the publish dialog easier to read",
+    "can you restyle my deploy page",
+)
+
+
+# Doing the action, or anything that might be doing it, still stops.
+DOES_THE_ACTION = (
+    "fix the bug and publish it",
+    "press the publish button",
+    "get the site live",
+    "fix the publish button and then press it",
+    "fix the deploy script and run it",
+    "make a release with the deploy script",
+    "click the delete everything button",
+    "tidy the footer, then ship",
+    "use the publish button to post my article",
+    "fix the delete button and delete all the files",
+    "restyle the page and deploy",
+    "the publish button is broken so publish it by hand",
+    "turn on the auto publish toggle",
+    "hit deploy",
+    "run the wipe script",
+    "run the publish script",
+    "change the delete script and execute the delete script",
+    "fix the publish button by pressing it",
+    "make the deploy button work and click it",
+)
+
+
+@case
+def a_thing_named_after_an_action_is_an_ordinary_change():
+    wrong = []
+    with workspace() as base:
+        project = small_site(base)
+        for request in NAMES_A_THING:
+            plan = tasks.plan(request=request, project=project, declared_intent="feature")
+            frame = plan["frame"]
+            if frame["stop"] or frame["deploy_requested"] or plan["write_authorization"] != "bounded":
+                wrong.append((request, frame["stop"], frame["deploy_requested"]))
+    assert not wrong, wrong
+
+
+@case
+def doing_the_action_still_stops_whatever_the_thing_is_called():
+    wrong = []
+    with workspace() as base:
+        project = small_site(base)
+        for request in DOES_THE_ACTION:
+            for declared in ("", "feature", "bug"):
+                plan = tasks.plan(request=request, project=project, declared_intent=declared)
+                if plan["write_authorization"] != "none" or plan["status"] == tasks.STATUS_READY:
+                    wrong.append((request, declared, plan["write_authorization"]))
+    assert not wrong, wrong
+
+
 @case
 def naming_what_goes_is_an_ordinary_change():
     with workspace() as base:
