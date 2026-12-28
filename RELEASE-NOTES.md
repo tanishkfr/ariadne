@@ -31,9 +31,9 @@ one waiting for your approval.
 - **Upgrading no longer strands work in progress.** A job sheet handed out
   before the upgrade stays usable; new rules apply from the next sheet.
 - **Fewer requests are given permission to change files by mistake**, such as
-  "So remove the header?" (a question), "I want the site live on vercel" (a
-  publish wish, which now asks you) or "run the wipe script" (which now asks
-  you too).
+  "So remove the header?" (a question) or "I want the site live on vercel" (a
+  publish wish, which now asks you). Running a deploy or wipe script also asks
+  you first.
 - **The whole design thesis is protected,** also when it wraps onto a second
   line or the template's guidance is left above it.
 
@@ -72,8 +72,8 @@ one waiting for your approval.
     GitHub";
   - "fix the delete script and run it", or "run the delete script" on a new line
     with no full stop before it.
-- **Some harmless changes are held back.** A request with the word "publish",
-  "deploy" or "ship" is treated as asking to publish, so "fix the publish
+- **Some harmless changes are held back.** A request to change something that
+  has the word "publish", "deploy" or "ship" is treated as asking to publish, so "fix the publish
   button" stops and asks you first. Saying it without that word goes ahead, for
   example "fix the button at the top of the editor". In the same way, "change
   the label on the delete everything button" asks which files you mean to

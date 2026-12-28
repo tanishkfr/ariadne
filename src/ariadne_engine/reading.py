@@ -168,22 +168,29 @@ DESTRUCTIVE = re.compile(
 # "i want the database deleted", "the files should be wiped"
 WIPED = re.compile(r"(?:\beverything|" + _THE_LOT + r") (?:(?:to |should |must )?(?:be|get) )?"
                    r"(?:deleted|removed|wiped|erased|cleared|dropped|destroyed|purged)\b")
-# "published at the top of the page" places something on screen; it sends nothing out.
-_NOT_A_SPOT = (
-    r"(?!\s+(?:the )?(?:\w+ )?(?:sidebar|header|footer|top|bottom|left|right|corner|middle|list|table|column|"
-    r"card|page|panel|menu|feed|section|form|modal|dashboard|console|log)\b)"
-)
 # "i want the site published", "get the newsletter sent"
 SHIPPED = re.compile(
     r"(?:\b(?:get|have|want|need|like)\b.*|\b(?:be|gets?)) "
     r"(?<!as )(?<!marked )(?:"
     # Naming where it goes ("uploaded to s3", "live on vercel") is still publishing.
     r"(?:published|deployed|posted|released|shipped|uploaded|online|live)(?=\s+(?:to|on)\b)|"
-    r"(?:published|deployed|posted|released|shipped|uploaded|online|live)(?=\s+(?:at|in)\b" + _NOT_A_SPOT + r")|"
-    r"sent(?=\s+(?:out\s+)?to\b" + _NOT_A_SPOT + r")|"
     r"(?:published|deployed|sent|posted|released|shipped|uploaded|emailed|tweeted|online|live)"
     r"(?=\s*(?:$|[.,!?;]|(?:today|now|tonight|tomorrow|please|asap)\b)))|"
     r"\b(?:get|have|want|need|like)\b.*\b(?:emailed|tweeted|sent (?:out )?to (?:everyone|everybody|all|my|our))\b"
+)
+
+
+# "published at the top of the page" places something on screen; it sends nothing out.
+_NOT_A_SPOT = (
+    r"(?!\s+(?:the )?(?:\w+ )?(?:sidebar|header|footer|top|bottom|left|right|corner|middle|list|table|column|"
+    r"card|page|panel|menu|feed|section|form|modal|dashboard|console|log)\b)"
+)
+# "published at example.com", "sent to users". These only add the hold to what SHIPPED finds.
+SHIPPED_FURTHER = re.compile(
+    r"(?:\b(?:get|have|want|need|like)\b.*|\b(?:be|gets?)) "
+    r"(?<!as )(?<!marked )(?:"
+    r"(?:published|deployed|posted|released|shipped|uploaded|online|live)(?=\s+(?:at|in)\b" + _NOT_A_SPOT + r")|"
+    r"sent(?=\s+(?:out\s+)?to\b" + _NOT_A_SPOT + r"))"
 )
 
 
@@ -386,6 +393,7 @@ def read(request: str) -> dict:
     questions: list[str] = []
     complaints: list[str] = []
     destructive = False
+    ran = False  # a deploy or wipe script was told to run
     for sentence in (part for part in re.split(r"(?<=[.!?;])\s+", text) if part):
         asked = False
         why = False
@@ -417,9 +425,14 @@ def read(request: str) -> dict:
             outright = bool(OUTRIGHT.search(clause))
             if not (asked and not outright):
                 destructive = destructive or _orders_wipe(bare, sentence)
-                if SHIPPED.search(bare) and (WANT.match(bare) or not BROKEN.search(bare)):
+                if SHIPPED.search(bare) and not BROKEN.search(sentence):
                     orders.append((LEAVE, ""))
                     continue
+                # A further publish wish only adds the hold; the clause is then read on.
+                if (SHIPPED.search(bare) or SHIPPED_FURTHER.search(bare)) and (
+                    WANT.match(bare) or not BROKEN.search(bare)
+                ):
+                    orders.append((LEAVE, ""))
             want = WANT.match(bare)
             if want:
                 wanted = bare[want.end():]
@@ -442,11 +455,11 @@ def read(request: str) -> dict:
                 verb in ("run", "execute") and (outright or not asked)
                 and re.search(rf"\b{_ACTION}\b", rest) and not ONLY_TESTS.match(rest)
             ):
+                ran = True
                 if re.search(r"\b(?:deploy|ship|publish)\b", rest):
                     orders.append((LEAVE, ""))
                 else:
                     destructive = True
-                continue
             resumes = verb in ("keep", "pick") and rest.startswith(("going", "working", "up"))
             outward = bool(rest) and verb in OUTWARD and not (
                 NOUN_USE.search(rest) or BROKEN.search(bare) or SLOW.search(bare) or DATED.search(bare)
@@ -491,6 +504,9 @@ def read(request: str) -> dict:
 
     writes = [family for mode, family in orders if mode == WRITE]
     reads = [family for mode, family in orders if mode == READ]
+    # Running it is an order, so it never turns the request into a look or a question.
+    if ran:
+        reads, questions = [], []
     hands_off = bool(HANDS_OFF.search(text))
     read_only = hands_off or (not writes and bool(reads or questions))
     complaint = " ".join(complaints)

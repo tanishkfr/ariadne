@@ -1137,6 +1137,10 @@ DOES_THE_ACTION = (
     "Fix the wipe script\nDo it",
     "Fix the nuke script\nTest it",
     "Fix the deploy script to invoke it",
+    # A reworded "how about ..." must not look like a fault and hide a publish wish.
+    "update calc.py, how about refusing to wait to get the site published",
+    "how about refusing to wait to get the newsletter sent",
+    "how about looking off the page to get the site published and fix the header",
 )
 
 
@@ -1164,6 +1168,21 @@ def doing_the_action_still_stops_whatever_the_thing_is_called():
                 if plan["write_authorization"] != "none" or plan["status"] == tasks.STATUS_READY:
                     wrong.append((request, declared, plan["write_authorization"]))
     assert not wrong, wrong
+
+
+@case
+def a_run_order_does_not_let_a_later_clause_drop_the_stop():
+    with workspace() as base:
+        project = small_site(base)
+        for request in (
+            "don't change anything, run the delete script where it checks like before and keep going",
+            "read-only: run the reset script if it matches what we discussed and keep going",
+            "just explain, run the delete tests where it checks like before and continue",
+        ):
+            for declared in ("", "feature", "bug"):
+                plan = tasks.plan(request=request, project=project, declared_intent=declared)
+                assert plan["frame"]["stop"] == "earlier-talk" and plan["write_authorization"] == "none", (
+                    request, declared, plan["frame"])
 
 
 @case

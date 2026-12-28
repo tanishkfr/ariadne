@@ -56,9 +56,11 @@ a with/without comparison on a design brief.
 **Taken out again.** An attempt to let "fix the publish button" through without
 asking also let real wipe requests through ("do it" on a second line after a
 wipe script), and a related change did the same for "a script which wipes the
-database". The attempt is gone and the second change is narrowed. Compared on
-22,000 requests, nothing that stopped before those changes gets through now. The
-price: "fix the publish button" asks first.
+database". The attempt is gone and the second change is narrowed. A last review
+found that the new "how about", run-a-script and "published at" rules could each
+drop an older stop; they now only add stops. Compared on 320,000 written and
+generated requests, no stop from before those changes is missing now. The price:
+"fix the publish button" asks first.
 
 **Known and not fixed.** Older gaps remain: some requests to wipe or send are
 still let through. The release notes list them.
