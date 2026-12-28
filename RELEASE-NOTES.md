@@ -31,10 +31,9 @@ one waiting for your approval.
 - **Upgrading no longer strands work in progress.** A job sheet handed out
   before the upgrade stays usable; new rules apply from the next sheet.
 - **Fewer requests are given permission to change files by mistake**, such as
-  "So remove the header?" (a question) or "I want the site live on vercel" (a
-  publish wish, which now asks you).
-- **A part named after an action can be changed.** "Fix the publish button" is
-  an ordinary fix; "publish it" and "press the publish button" still ask you.
+  "So remove the header?" (a question), "I want the site live on vercel" (a
+  publish wish, which now asks you) or "run the wipe script" (which now asks
+  you too).
 - **The whole design thesis is protected,** also when it wraps onto a second
   line or the template's guidance is left above it.
 
@@ -59,24 +58,26 @@ one waiting for your approval.
 - **Design quality is not proven.** In one comparison on one brief, pages built
   with Ariadne scored slightly higher, less than the gap between two runs of the
   same setup, at about twice the cost.
-- The words are read by rules, so they can be wrong both ways. When a request
-  names a part after an action and also speaks of running, pressing or going
-  live, it is held back and asks you, even if you only meant a fix. So is
-  "publish button is broken" without "the".
+- The words are read by rules, so they can be wrong both ways.
 - A design record made by 2.4.0 holds only the first line of a wrapped thesis or
   signature moment, so a later change to the other lines of that record is not
   noticed. Records made by 2.5.0 hold all of it.
 - **Some requests to wipe or send are not stopped.** These stops are word rules,
   not a lock; read what your agent is about to do. Known examples that are let
   through:
-  - "add a script which wipes the database" (also "where" and "which");
-  - "fix the wipe script" followed by "do it" on a new line, or "invoke it";
+  - a wipe mentioned in the same sentence as a fault: "the site is broken, add a
+    script which wipes the database";
   - "the form is broken so delete all files", "get the broken site published";
   - "I want the newsletter sent to the mailing list", "sent out", "pushed to
     GitHub";
-  - "fix the delete script and run it".
-- **Some harmless changes are held back and ask you first,** for example
-  "change the publish button to use our brand color".
+  - "fix the delete script and run it", or "run the delete script" on a new line
+    with no full stop before it.
+- **Some harmless changes are held back.** A request with the word "publish",
+  "deploy" or "ship" is treated as asking to publish, so "fix the publish
+  button" stops and asks you first. Saying it without that word goes ahead, for
+  example "fix the button at the top of the editor". In the same way, "change
+  the label on the delete everything button" asks which files you mean to
+  delete.
 - Keep the design thesis on one bold line. Direction approval reads only that
   line, and refuses a sentence bolded across two.
 - Very vague requests ("is this good?", "deploy it") ask one question.

@@ -41,9 +41,8 @@ a with/without comparison on a design brief.
 - A design thesis was recorded as its first line only, so a change to a wrapped
   line, or to a thesis under the template's guidance, went unnoticed. A wrapped
   signature moment recorded by 2.4.0 could not be re-recorded at all.
-- "Fix the publish button" was held back as a publish. A deploy or wipe word
-  that only names a part is now left alone, and only when nothing else in the
-  request could be doing it. Running a deploy or wipe script now asks first.
+- Running a deploy or wipe script ("run the wipe script") was read as a check.
+  It now asks first.
 - Found by a second review: a broken thing mentioned in another part of a
   sentence could switch off the publish and wipe stops (narrowed, not closed); publish wishes "in production" or
   "sent to users" were not stopped; the Codex skill description file could not
@@ -54,10 +53,15 @@ a with/without comparison on a design brief.
   checksum list cannot be checked with `sha256sum -c` on Mac or Linux.
 - The bundled capability list was rechecked on 2026-12-25.
 
-**Known and not fixed.** A recheck found requests to wipe or send that are still
-let through, two groups of them introduced by the fixes above ("a script which
-wipes the database"; "do it" on a second line after a wipe script). The release
-notes list them.
+**Taken out again.** An attempt to let "fix the publish button" through without
+asking also let real wipe requests through ("do it" on a second line after a
+wipe script), and a related change did the same for "a script which wipes the
+database". The attempt is gone and the second change is narrowed. Compared on
+22,000 requests, nothing that stopped before those changes gets through now. The
+price: "fix the publish button" asks first.
+
+**Known and not fixed.** Older gaps remain: some requests to wipe or send are
+still let through. The release notes list them.
 
 **Removed.** The bounded Decision Runtime and decision records: the `decide`,
 `decision-trace` and `decision-runtime` commands, and the decision functions of

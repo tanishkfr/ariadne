@@ -384,10 +384,7 @@ def interpret(
 
     write_hits = _matches(WRITE_EVIDENCE, text)
     # Asking whether to deploy is not ordering it; an order to leave the machine still stops.
-    # "fix the publish button" names a part; it does not order a publish.
-    deploy_hits = ([] if asks_only else _matches(DEPLOY_EVIDENCE, reading.unnamed(text))) or (
-        ["push"] if sentence["ship"] else []
-    )
+    deploy_hits = ([] if asks_only else _matches(DEPLOY_EVIDENCE, text)) or (["push"] if sentence["ship"] else [])
     read_only = asks_only or family in READ_ONLY_FAMILIES or (family == "audit" and not sentence["commands"])
     design_obligation = family == "ui-redesign" or (
         family in ("new-project",) and object_kind == "creative"

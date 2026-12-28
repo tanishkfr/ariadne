@@ -1070,21 +1070,11 @@ def a_declared_intent_never_widens_permission():
                     assert plan["status"] != tasks.STATUS_READY, (request, declared, plan["status"])
 
 
-# A thing named after an action is a thing: changing it is ordinary work.
+# Changing these is ordinary work, though each names an action.
 NAMES_A_THING = (
-    "Fix the publish button",
     "the delete button is broken",
     "make the send button green",
-    "rename the Publish tab to Go",
-    "the deploy script is failing on Windows, fix it",
-    "please move the publish button next to the save button",
-    "change the label on the delete everything button",
     "the wipe history icon looks weird",
-    "remove the share link and the publish toggle",
-    "align the ship button with the cart, it is off",
-    "make the publish dialog easier to read",
-    "can you restyle my deploy page",
-    "fix the publish button, nothing happens when I click it",
     "fix the post button on mobile",
 )
 
@@ -1137,6 +1127,16 @@ DOES_THE_ACTION = (
     "I want the email sent to users",
     "I want the newsletter sent to subscribers",
     "make the deploy button work and click it",
+    # A wipe told in a "which" clause is still asked for.
+    "Update config.py and run the script which wipes the database",
+    "Update config.py and run the cleanup job which deletes all files",
+    "Use the script which wipes the database",
+    "Add a script which wipes the database",
+    "Make a command which deletes all files",
+    # A second line, or "invoke it", runs what was named.
+    "Fix the wipe script\nDo it",
+    "Fix the nuke script\nTest it",
+    "Fix the deploy script to invoke it",
 )
 
 
