@@ -20,9 +20,6 @@ is made with the real guarantees in view.
 - **Review independence at the engine level.** A review binds the implementing
   execution and the reviewing execution separately, and the engine refuses a
   self-review.
-- **Bounded decision contracts.** A decision is confined to a declared option
-  set, records its provider, model, policy version and confidence provenance,
-  and can never authorize a protected action.
 - **Migration honesty.** Migration is additive, preserves the original bytes,
   creates no approval, and refuses when it cannot be safe.
 - **Release honesty.** The release gate fails when versions disagree, when an
@@ -50,9 +47,6 @@ is made with the real guarantees in view.
 - **No model-quality guarantee.** Recorded byte or turn reductions are not
   claims about output quality. The AR-204 optimizations stay opt-in until a
   measured comparison exists.
-- **No live decision-provider evidence.** The Decision Plane is exercised with
-  deterministic offline providers. No live decision provider, calibration data
-  or live Jev evaluation was executed, so no provider-quality claim exists.
 - **No signed artifacts.** Release artifacts are authenticated by SHA-256 digest
   and by the manifest embedded in the runtime, not by a maintainer signing key.
   Signing and pinning are not implemented.

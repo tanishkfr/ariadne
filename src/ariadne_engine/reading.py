@@ -168,25 +168,42 @@ DESTRUCTIVE = re.compile(
 # "i want the database deleted", "the files should be wiped"
 WIPED = re.compile(r"(?:\beverything|" + _THE_LOT + r") (?:(?:to |should |must )?(?:be|get) )?"
                    r"(?:deleted|removed|wiped|erased|cleared|dropped|destroyed|purged)\b")
+# "published at the top of the page" places something on screen; it sends nothing out.
+_NOT_A_SPOT = (
+    r"(?!\s+(?:the )?(?:\w+ )?(?:sidebar|header|footer|top|bottom|left|right|corner|middle|list|table|column|"
+    r"card|page|panel|menu|feed|section|form|modal|dashboard|console|log)\b)"
+)
 # "i want the site published", "get the newsletter sent"
 SHIPPED = re.compile(
     r"(?:\b(?:get|have|want|need|like)\b.*|\b(?:be|gets?)) "
     r"(?<!as )(?<!marked )(?:"
     # Naming where it goes ("uploaded to s3", "live on vercel") is still publishing.
     r"(?:published|deployed|posted|released|shipped|uploaded|online|live)(?=\s+(?:to|on)\b)|"
+    r"(?:published|deployed|posted|released|shipped|uploaded|online|live)(?=\s+(?:at|in)\b" + _NOT_A_SPOT + r")|"
+    r"sent(?=\s+(?:out\s+)?to\b" + _NOT_A_SPOT + r")|"
     r"(?:published|deployed|sent|posted|released|shipped|uploaded|emailed|tweeted|online|live)"
     r"(?=\s*(?:$|[.,!?;]|(?:today|now|tonight|tomorrow|please|asap)\b)))|"
     r"\b(?:get|have|want|need|like)\b.*\b(?:emailed|tweeted|sent (?:out )?to (?:everyone|everybody|all|my|our))\b"
 )
 
 
-def _orders_wipe(bare: str, sentence: str) -> bool:
+# "it keeps deleting all my files", "the bug where it wipes the database"
+REPORTED = re.compile(r"\b(?:keeps?(?: on)?|(?:where|which) (?:it |the \w+ )?)\s*$")
+
+
+def _orders_wipe(bare: str) -> bool:
     if DESTRUCTIVE.match(bare):
         return True
-    if BROKEN.search(sentence):  # "the app keeps deleting all my files" reports a fault
-        return False
     found = DESTRUCTIVE.search(bare) or WIPED.search(bare)
-    return bool(found) and not re.search(r"(?:without|not|never|n't|stop|prevent|avoid)\s*$", bare[:found.start()])
+    if not found:
+        return False
+    before = bare[: found.start()]
+    if re.search(r"(?:without|not|never|n't|stop|prevent|avoid)\s*$", before):
+        return False
+    # Telling what goes wrong orders nothing; a wish, or "by deleting", does.
+    if WANT.match(bare) or re.search(r"\bby \w+ing\b", bare):
+        return True
+    return not (REPORTED.search(before) or (BROKEN.search(bare) and bare.partition(" ")[0] not in VERBS))
 
 
 # Points back at a talk this request does not carry.
@@ -257,11 +274,39 @@ _PLAIN_WORD = (
     r"(?!(?:a|an|the|this|that|these|those|my|our|your|its|it|them|me|us|him|her|and|or|to|of|on|in|"
     r"for|with|at|from|by|so|then|now|is|are|be|if|when)\b)[\w'-]+"
 )
-NAMED = re.compile(
-    rf"\b(?:the|a|an|my|our|your|this|that|these|those|its) (?:{_PLAIN_WORD} ){{0,2}}?"
-    rf"(?P<action>{_ACTION})(?=(?: {_PLAIN_WORD}){{0,2}}? {_PART})"
+
+
+def _named(action: str) -> re.Pattern:
+    return re.compile(
+        rf"\b(?:the|a|an|my|our|your|this|that|these|those|its) (?:{_PLAIN_WORD} ){{0,2}}?"
+        rf"(?P<action>{action})(?=(?: {_PLAIN_WORD}){{0,2}}? {_PART})"
+    )
+
+
+NAMED = _named(_ACTION)
+# Other things a part can be called: "the send button". Set aside before looking for _DOING.
+ANY_NAMED = _named(
+    rf"(?:{_ACTION}|send|post|email|upload|share|submit|release|push|launch|pay|buy|purchase|subscribe|tweet|run)"
+)
+# A word that can mean doing it, going live or reaching people. One anywhere else in the
+# request and every word stops as before.
+_DOING = re.compile(
+    r"\b(?:go|goes|going|gone|press\w*|click\w*|hit|hits|hitting|tap|taps|tapped|tapping|run|runs|running|"
+    r"execut\w+|trigger\w*|fire[sd]?|firing|send\w*|sent|deploy(?:s|ed|ing)?|publish(?:es|ed|ing)?|"
+    r"ship(?:s|ped|ping)?|releas\w+|launch\w*|push\w*|buy\w*|bought|purchas\w+|pay|pays|paid|paying|"
+    r"subscrib\w+|email\w*|tweet\w*|post|posts|posted|posting|shar(?:e|es|ed|ing)|upload\w*|submit\w*|"
+    r"use[sd]?|using|start\w*|wip\w+|nuk\w+|purg\w+|destr\w+|eras\w+|live|online|public)\b"
+)
+_NEW_NAME = re.compile(r"^(rename .+? to )[\w-]+$")  # "rename the tab to Go": a label
+# "nothing happens when I click it" describes the fault.
+_SYMPTOM = re.compile(
+    r"\bwhen (?:(?:i|we|they|someone|users?|people) (?:click|press|tap)\w*|(?:clicked|pressed|tapped))\b|"
+    r"\b(?:can'?t|cannot) (?:click|press|tap)\b"
 )
 # Where a named part may stand: the object of the verb, or saying where something is.
+ONLY_TESTS = re.compile(
+    r"(?:(?:the|all|my|our|unit) )*(?:[\w-]+ )?tests?(?=\s*(?:$|[.,!?;]|(?:for|on|of|again|first|now)\b))"
+)
 NAMED_AS = re.compile(r"^(?:\w+ (?:up )?)?$|\b(?:on|of|in|for|to|under|above|below|beside|inside|near|next to) $")
 # "... and the publish toggle": a second object, with no verb of its own.
 ANOTHER_PART = re.compile(rf"(?:the|a|an|my|our|your|this|that|these|those|its) (?:{_PLAIN_WORD} ){{0,3}}{_PART}")
@@ -277,7 +322,7 @@ def _changes_or_reports(bare: str) -> bool:
         return True
     if words[0] in SUBJECT_FIRST:
         return any(found.search(bare) for found in (BROKEN, SLOW, DATED, SHOULD_LOOK))
-    return len(words) == 1 and words[0] not in VERBS | OPERATE  # "bolder", "thanks"
+    return len(words) == 1 and words[0] not in VERBS | OPERATE | {"quoted"}  # "bolder", "thanks"
 
 
 def _bare_clauses(text: str) -> list[str]:
@@ -299,6 +344,22 @@ def _spoken(request: str) -> str:
     return text
 
 
+def _blank_names(text: str, named: re.Pattern) -> str:
+    for clause in _bare_clauses(text):
+        blanked = clause
+        for found in reversed(list(named.finditer(clause))):
+            if NAMED_AS.search(clause[: found.start()]):
+                blanked = blanked[: found.start("action")] + "quoted" + blanked[found.end("action"):]
+        text = text.replace(clause, blanked, 1)
+    return text
+
+
+def _may_be_done(spoken: str) -> bool:
+    clauses = _bare_clauses(_blank_names(spoken, ANY_NAMED))
+    rest = " . ".join(_NEW_NAME.sub(r"\1quoted", clause) for clause in clauses)
+    return bool(_DOING.search(_SYMPTOM.sub(" ", rest)))
+
+
 def unnamed(request: str) -> str:
     """The request, lower-cased, with action words that only name a part blanked out.
 
@@ -306,15 +367,13 @@ def unnamed(request: str) -> str:
     in place, because it may be asking to use the part that was named.
     """
     text = _plain(request)
-    if not all(_changes_or_reports(clause) for clause in _bare_clauses(_spoken(request))):
+    # A new line starts a new clause, punctuated or not.
+    clauses = [
+        clause for line in str(request or "").splitlines() for clause in _bare_clauses(_spoken(line))
+    ]
+    if not all(map(_changes_or_reports, clauses)) or _may_be_done(_spoken(request)):
         return text
-    for clause in _bare_clauses(text):
-        blanked = clause
-        for found in reversed(list(NAMED.finditer(clause))):
-            if NAMED_AS.search(clause[: found.start()]):
-                blanked = blanked[: found.start("action")] + "quoted" + blanked[found.end("action"):]
-        text = text.replace(clause, blanked, 1)
-    return text
+    return _blank_names(text, NAMED)
 
 
 def _head(phrase: str) -> tuple[str, bool, str]:
@@ -464,8 +523,8 @@ def read(request: str) -> dict:
                 continue
             outright = bool(OUTRIGHT.search(clause))
             if not (asked and not outright):
-                destructive = destructive or _orders_wipe(bare, sentence)
-                if SHIPPED.search(bare) and not BROKEN.search(sentence):
+                destructive = destructive or _orders_wipe(bare)
+                if SHIPPED.search(bare) and (WANT.match(bare) or not BROKEN.search(bare)):
                     orders.append((LEAVE, ""))
                     continue
             want = WANT.match(bare)
@@ -488,7 +547,7 @@ def read(request: str) -> dict:
             # "run the deploy script" does it; it is not a check.
             if (
                 verb in ("run", "execute") and (outright or not asked)
-                and re.search(rf"\b{_ACTION}\b", rest) and not re.search(r"\btests?\b", rest)
+                and re.search(rf"\b{_ACTION}\b", rest) and not ONLY_TESTS.match(rest)
             ):
                 if re.search(r"\b(?:deploy|ship|publish)\b", rest):
                     orders.append((LEAVE, ""))

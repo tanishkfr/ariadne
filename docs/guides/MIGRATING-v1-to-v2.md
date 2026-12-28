@@ -105,10 +105,10 @@ time; those are separate operations. Install rollback is
 Legacy absence stays absence: an unrecorded review is not a review, and an
 unrecorded validation is not a validation.
 
-## Decision Plane and economics after migration
+## Economics after migration
 
-The deterministic decision provider works offline immediately; no migration
-step is needed for it. Economic records that did not exist in v1 stay unknown —
+2.5.0 removed the Decision Runtime; a 2.4 run that holds decision records still
+opens and reports them. Economic records that did not exist in v1 stay unknown —
 migration does not backfill invented usage or cost.
 
 The seven behavior-sensitive optimizations from AR-204 are not turned on for a

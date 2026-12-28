@@ -38,6 +38,17 @@ a with/without comparison on a design brief.
   permission to change files; `record-revision` could carry a changed signature
   moment and re-record other documents; `status` called a hand-edited record
   ready; `python -m ariadne --help-all` did not exist.
+- A design thesis was recorded as its first line only, so a change to a wrapped
+  line, or to a thesis under the template's guidance, went unnoticed. A wrapped
+  signature moment recorded by 2.4.0 could not be re-recorded at all.
+- "Fix the publish button" was held back as a publish. A deploy or wipe word
+  that only names a part is now left alone, and only when nothing else in the
+  request could be doing it. Running a deploy or wipe script now asks first.
+- Found by a second review: a broken thing mentioned anywhere in a sentence
+  switched off the publish and wipe stops; publish wishes "in production" or
+  "sent to users" were not stopped; the Codex skill description file could not
+  be read because of an unescaped quote; the host notes and guides claimed live
+  checks and removed features.
 - The release files come out the same whatever line endings the checkout has.
   Cause: two builds of one commit gave different checksums, and a Windows-made
   checksum list cannot be checked with `sha256sum -c` on Mac or Linux.

@@ -33,6 +33,10 @@ one waiting for your approval.
 - **Fewer requests are given permission to change files by mistake**, such as
   "So remove the header?" (a question) or "I want the site live on vercel" (a
   publish wish, which now asks you).
+- **A part named after an action can be changed.** "Fix the publish button" is
+  an ordinary fix; "publish it" and "press the publish button" still ask you.
+- **The whole design thesis is protected,** also when it wraps onto a second
+  line or the template's guidance is left above it.
 
 ## Smaller
 
@@ -55,8 +59,13 @@ one waiting for your approval.
 - **Design quality is not proven.** In one comparison on one brief, pages built
   with Ariadne scored slightly higher, less than the gap between two runs of the
   same setup, at about twice the cost.
-- A change request that contains a word such as "publish" or "hide" (for example
-  "fix the publish button") is held back and asks you first.
+- The words are read by rules, so they can be wrong both ways. When a request
+  names a part after an action and also speaks of running, pressing or going
+  live, it is held back and asks you, even if you only meant a fix. So is
+  "publish button is broken" without "the".
+- A design record made by 2.4.0 holds only the first line of a wrapped thesis or
+  signature moment, so a later change to the other lines of that record is not
+  noticed. Records made by 2.5.0 hold all of it.
 - Very vague requests ("is this good?", "deploy it") ask one question.
 - A screenshot or other visual record that changed cannot be recorded again;
   take a new one.

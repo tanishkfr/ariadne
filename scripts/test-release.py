@@ -11,6 +11,7 @@ import contextlib
 import hashlib
 import importlib.util
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -457,17 +458,28 @@ def self_test() -> int:
         descriptor_path.write_bytes(original_descriptor)
         case("the restored descriptor passes verification again", release.artifact_problems(sandbox / "dist") == [])
 
-        notes_path = ROOT / "RELEASE-NOTES.md"
-        original_notes = notes_path.read_bytes()
+        notes_path = backend.RELEASE_NOTES_PATH
+        crlf_notes = sandbox / "crlf-notes.md"
+        crlf_notes.write_bytes(notes_path.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
         try:
-            notes_path.write_bytes(original_notes.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
-            crlf_built = backend.build(sandbox / "crlf-dist", allow_dirty=True, source_commit="fixture-commit")
+            backend.RELEASE_NOTES_PATH = crlf_notes
+            backend.build(sandbox / "crlf-dist", allow_dirty=True, source_commit="fixture-commit")
         finally:
-            notes_path.write_bytes(original_notes)
+            backend.RELEASE_NOTES_PATH = notes_path
+        texts = [path for path in (sandbox / "crlf-dist").iterdir()
+                 if path.suffix in {".md", ".json", ".txt", ".sha256"}]
         case(
             "published text files have no Windows line endings, whatever the checkout has",
-            not any(b"\r" in path.read_bytes() for path in (sandbox / "crlf-dist").iterdir()
-                    if path.suffix in {".md", ".json", ".txt", ".sha256"}),
+            len(texts) >= 5 and not any(b"\r" in path.read_bytes() for path in texts)
+            and all(path.read_bytes() == (sandbox / "dist" / path.name).read_bytes() for path in texts),
+        )
+        # H1: an inner double quote made the Codex skill's metadata unreadable.
+        metadata = (ROOT / ".agents/skills/ariadne/agents/openai.yaml").read_text(encoding="utf-8")
+        values = [line.split(":", 1)[1].strip() for line in metadata.splitlines()
+                  if line.startswith("  ") and ":" in line]
+        case(
+            "every quoted value in the Codex skill metadata is well formed",
+            len(values) >= 3 and all(re.fullmatch(r'"(?:[^"\\]|\\.)*"', value) for value in values),
         )
 
     case(

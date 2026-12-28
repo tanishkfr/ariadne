@@ -1084,6 +1084,8 @@ NAMES_A_THING = (
     "align the ship button with the cart, it is off",
     "make the publish dialog easier to read",
     "can you restyle my deploy page",
+    "fix the publish button, nothing happens when I click it",
+    "fix the post button on mobile",
 )
 
 
@@ -1107,6 +1109,33 @@ DOES_THE_ACTION = (
     "run the publish script",
     "change the delete script and execute the delete script",
     "fix the publish button by pressing it",
+    "Make the deploy script run",
+    "Make the wipe script run",
+    "Make the publish page live",
+    "Make the publish page go live",
+    "Fix the deploy script to run it",
+    "Fix the wipe script to execute it",
+    "Fix the publish button to make the site live",
+    "The publish button is broken so get the site live",
+    "The publish button is broken so press it",
+    "Fix the publish button\nGet the site live",
+    "Fix the publish button\nPress it",
+    "Fix the publish button and submit",
+    "Fix the publish button, please submit",
+    "fix the deploy script so it runs tonight",
+    "make the publish button public",
+    "change the publish step so it uploads the site",
+    "Update config.py and run the delete script to test it",
+    "Update config.py and run the reset script to test it",
+    "Update config.py and run the delete script without tests",
+    "The login page is broken and I want the site published",
+    "The form is broken and I want the database deleted",
+    "Fix the broken page by wiping all files",
+    "Fix the broken app by deleting everything",
+    "I want the app deployed in production",
+    "I want the post published at example.com",
+    "I want the email sent to users",
+    "I want the newsletter sent to subscribers",
     "make the deploy button work and click it",
 )
 
@@ -1149,6 +1178,8 @@ def naming_what_goes_is_an_ordinary_change():
             "the app keeps deleting all my files, fix it", "fix the footer without deleting anything",
             "can you remove the header?", "so, remove the header", "explain the form and clean up the footer",
             "I want a live preview of the form", "I want the comment posted in the sidebar",
+            "I want the latest post published at the top of the page", "I want the user sent to the dashboard",
+            "fix the bug where it keeps deleting all files", "fix the form and run the delete tests",
         ):
             plan = tasks.plan(request=request, project=project)
             assert plan["frame"]["stop"] == "" and plan["write_authorization"] == "bounded", (request, plan["frame"])

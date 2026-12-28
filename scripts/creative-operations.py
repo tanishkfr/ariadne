@@ -289,6 +289,10 @@ def _requirement(
     }
 
 
+def signature_requirement(signature: str, mobile: str) -> str:
+    return f"Implement {signature}; at narrow widths preserve it as: {mobile}"
+
+
 def derive_requirements(project: Path) -> list[dict]:
     project = project.resolve()
     required = [project / name for name in ("PROJECT.md", "DESIGN.md", "HANDOFF.md", "AGENTS.md")]
@@ -323,9 +327,10 @@ def derive_requirements(project: Path) -> list[dict]:
         raise OperationsError("DESIGN.md signature moment and mobile equivalent are required")
     requirements.append(_requirement(
         "signature-moment", "signature", signature,
-        f"Implement {full_signature}; at narrow widths preserve it as: {full_mobile}",
+        signature_requirement(full_signature, full_mobile),
         design_path, signature, 1, [375, 1280], "interaction",
     ))
+    requirements[-1]["decision_covers"] = "whole"
 
     fixed_rows = table_rows(section(handoff, "Decisions that are fixed"))
     fixed = {clean(row[0]).lower(): clean(row[1]) for row in fixed_rows if len(row) >= 2}
@@ -1134,13 +1139,20 @@ def rederive_requirements(project: Path, ledger: dict, event: dict, only: Path |
         raise OperationsError("re-anchoring the trace needs the reconciliation reason it answers")
     fresh = derive_requirements(project)
     existing = [row for row in (ledger.get("requirements") or []) if isinstance(row, dict)]
-    # A trace recorded before the whole thesis counted holds its first line. That is all
-    # it can be held to; it keeps what it recorded and is not a changed decision.
+    # A trace recorded before the whole text counted holds first lines. That is all it
+    # can be held to; it keeps what it recorded and is not a changed decision.
+    design = (project / "DESIGN.md").read_text(encoding="utf-8")
+    signature = section(design, "Signature moment")
+    first_lines = {
+        "design-thesis": ("decision", first_thesis_line(design)),
+        "signature-moment": ("implementation_requirement", signature_requirement(
+            labelled_value(signature, "What / where"), labelled_value(signature, "Mobile equivalent"),
+        )),
+    }
     for row, current in zip(existing, fresh):
-        if row.get("id") == "design-thesis" and not row.get("decision_covers"):
-            design = (project / "DESIGN.md").read_text(encoding="utf-8")
-            if row.get("decision") == first_thesis_line(design):
-                current["decision"] = row["decision"]
+        field, first = first_lines.get(row.get("id"), ("", ""))
+        if field and not row.get("decision_covers") and row.get(field) == first:
+            current[field] = first
     # implementation_requirement holds the whole approved value; decision may be only its first line.
     approved = ("id", "kind", "decision", "implementation_requirement")
     if [[row.get(key) for key in approved] for row in existing] != [

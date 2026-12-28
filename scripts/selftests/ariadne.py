@@ -740,15 +740,16 @@ def self_test() -> int:
             raise RuntimeError_("fixture: the sheet could not be prepared")
 
         TRANSPORT.plan_sources = failing_plan
+        raised = False
         try:
             prepare_next(runtime_args())
-        except RuntimeError_:
-            pass
+        except RuntimeError_ as exc:
+            raised = "fixture: the sheet could not be prepared" in str(exc)
         finally:
             TRANSPORT.plan_sources = plan_sources
         case(
             "a record saved before a failed sheet is still sealed",
-            ledger_path.is_file()
+            raised and ledger_path.is_file()
             and OPERATIONS.LEDGER_RELATIVE.as_posix() in (load_state(run_root).get("record_seals") or {}),
         )
         prepare_next(runtime_args())

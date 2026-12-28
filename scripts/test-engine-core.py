@@ -1134,6 +1134,29 @@ def thesis_checks(root: Path) -> None:
             and not operations.artifact_problems(row["design_source"], "requirement"),
         )
 
+    # 2.4.0 recorded only the first line of a wrapped signature moment.
+    wrapped = "A speaking line crosses the\n  listening boundary."
+    project = project_with("signature", "**One typographic gesture.**" + follow)
+    edit(project, "A speaking line crosses the listening boundary.", wrapped)
+    ledger = {"requirements": operations.derive_requirements(project)}
+    row = ledger["requirements"][1]
+    row.pop("decision_covers", None)
+    row["implementation_requirement"] = (
+        "Implement A speaking line crosses the; at narrow widths preserve it as: "
+        "The line becomes a vertical sound trace."
+    )
+    edit(project, "Banned: sleek.", "Banned: sleek, elegant.")
+    try:
+        operations.revise_artifact(project, ledger, project / "DESIGN.md", "fixture")
+        reopened = True
+    except operations.OperationsError:
+        reopened = False
+    check("a 2.4.0 trace with a wrapped signature moment still opens", reopened)
+    project = project_with("signature-new", "**One typographic gesture.**" + follow)
+    ledger = {"requirements": operations.derive_requirements(project)}
+    edit(project, "listening boundary.", "listening boundary,\n  twice.")
+    check("a line added to a signature moment is still noticed", refused(project, ledger))
+
     project = project_with("appended", first + follow)
     ledger = {"requirements": operations.derive_requirements(project)}
     edit(project, first, first + "\nbut only after dark.")

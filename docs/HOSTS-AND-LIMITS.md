@@ -53,7 +53,7 @@ A T1 task names a worker adapter; the engine discovers, preflights, invokes,
 ingests and validates through one pipeline (`ariadne_engine/task_execution.py`).
 Adapter presets and their status:
 
-| Adapter | What it is | Status in this release |
+| Adapter | What it is | Status (2.4.0 and earlier) |
 |---|---|---|
 | `command-code` | Command Code CLI (`command-code -p ...`) | **Verified live** (2.4A and 2.4A-R): executable 1.88.5, authenticated Command Code subscription, model `deepseek/deepseek-v4.1-flash`; an isolated bug-fix task changed only `export.py`, passed Ariadne's independent validation and produced an ACCEPTED Proof Receipt. A live 30s timeout was classified `TIMEOUT` and recovered into a second, validated attempt. In 2.4A-R it performed the S4B implementation and the linked corrective attempt on the disposable Sandglass project; the engine refused one return whose `Scope status` carried a qualifier, and accepted the same worker's repaired return. |
 | `opencode` | OpenCode CLI (`opencode run --auto`) | **Verified live** (2.4A and 2.4A-R): v2.2.5, authenticated, model `deepseek/deepseek-v4.1-flash` in the original T1 qualification; in 2.4A-R it was the review harness driving GitHub Copilot (`gpt-5.6-luna` observed) for the failed first S5 review and the fresh passing re-review. It is a distinct harness from the Command Code implementer. |
@@ -90,14 +90,14 @@ The 2.4A-R live S4B/S5 qualification is a separate path: Command Code performed
 the implementation and the linked correction, and fresh OpenCode/GitHub Copilot
 sessions performed the failed review and the passing re-review. It did not use
 the T1 adapter runner, so the four opt-in cases above remain a separate,
-unexecuted part of this hardening pass. Evidence:
-`validation/runs/2.4a-r/live-s4b/` and the 2.4 release-hardening report.
+unexecuted part of this hardening pass. The run output is not part of this
+repository.
 
 
 ## Rendered (browser) acceptance
 
 - Engine capture adapter: the AR-222 `ChromiumRenderAdapter` (Playwright +
-  Chromium). **Verified live on Windows** in this release: T1 UI tasks captured
+  Chromium). **Verified live on Windows** (2.4.0 and earlier; not re-run for 2.5.0): T1 UI tasks captured
   viewport and interaction evidence, a staged interaction defect failed the
   capture, the bounded repair fixed it, and the recapture bound fresh evidence to
   the new revision.

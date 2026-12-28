@@ -189,7 +189,6 @@ The five that matter most ([MODEL-ROUTING.md](../policies/MODEL-ROUTING.md) sect
 - Re-verify anything in [BUDGET-POLICY.md](../policies/BUDGET-POLICY.md) older than 30 days.
 - Which subscription earned its cost this month?
 - Which Ariadne documents did you actually open? **Delete the ones you did not.**
-- At 30 days: [CHANGELOG.md](../../CHANGELOG.md) "30-day check".
 
 ---
 

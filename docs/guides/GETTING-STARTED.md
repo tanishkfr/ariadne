@@ -211,7 +211,6 @@ Do not read all of it now. Read each file the first time you hit its stage.
 | First review | [EVALUATION-RUBRICS.md](../policies/EVALUATION-RUBRICS.md) |
 | First client project | [modes/client-or-portfolio.md](../../modes/client-or-portfolio.md), [PRIVACY-POLICY.md](../policies/PRIVACY-POLICY.md) |
 | Starting content | [CONTENT-SYSTEM.md](../policies/CONTENT-SYSTEM.md) |
-| After 30 days | [CHANGELOG.md](../../CHANGELOG.md) "30-day check" |
 
 ---
 
@@ -244,6 +243,4 @@ If you remember nothing else:
 
 It might be. **The honest fix is to cut, not to push through.**
 
-After 30 days, run the review in [CHANGELOG.md](../../CHANGELOG.md) "30-day check". Any document you wrote and never opened again should be deleted — a document nobody reads is worse than no document, because it creates the illusion of process.
-
-The success criterion is deliberately narrow, and it is in [CHANGELOG.md](../../CHANGELOG.md) under "The 30-day check".
+Any document you wrote and never opened again should be deleted — a document nobody reads is worse than no document, because it creates the illusion of process.
