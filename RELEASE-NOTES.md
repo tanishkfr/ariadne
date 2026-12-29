@@ -1,6 +1,6 @@
 # Ariadne 2.5.0
 
-Not published yet. This release makes the downloaded product work, understands
+This release makes the downloaded product work, understands
 ordinary requests better, and is smaller.
 
 **Already on 2.4.0?** Install the 2.5.0 wheel with `pip`, then run

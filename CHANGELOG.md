@@ -9,7 +9,7 @@ How this system has changed, and why.
 Write the lesson, not the client ([PRIVACY-POLICY.md](docs/policies/PRIVACY-POLICY.md)).
 
 ---
-## 2.5.0 - 2026-12-28 - LOCAL CANDIDATE, NOT PUBLISHED
+## 2.5.0 - 2026-12-29
 
 Six faults found by running the downloaded 2.4.0 product, and four more found by
 a with/without comparison on a design brief.
@@ -81,7 +81,7 @@ packages and the internal design notes.
 - The skill file and README are shorter; the README says what Ariadne is for and
   makes no claim that it improves design.
 
-## 2.4.1 - 2026-12-24 - UNPUBLISHED CANDIDATE
+## 2.4.1 - 2026-12-24 - NEVER PUBLISHED, INCLUDED IN 2.5.0
 
 Fixes the installed 2.4.0 product without adding a dependency or changing the
 workflow surface.
